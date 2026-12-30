@@ -65,7 +65,7 @@ def main() -> int:
         if closing.is_set() or not server or not any(not jobs.idle(j['job']) for j in jobs.active()):
             closing.set()
             return True
-        threading.Thread(target=lambda: window.evaluate_js('setTimeout(shutDown,0)'), daemon=True).start()
+        threading.Thread(target=lambda: run_js(window, 'setTimeout(shutDown,0)'), daemon=True).start()
         return False
 
     def run_server():
@@ -95,6 +95,11 @@ def main() -> int:
     return 0
 
 
+def run_js(window, script: str):
+    """evaluate_js betiği eval ile çalıştırır; panelin güvenlik kuralı bunu macOS'ta engeller. Orada betik doğrudan verilir."""
+    return window.run_js(script) if sys.platform == 'darwin' else window.evaluate_js(script)
+
+
 def in_browser(studio, server, address: str) -> int:
     webbrowser.open(address)
     if server:
@@ -108,20 +113,20 @@ def self_test(window, target: str) -> None:
     out: dict = {'ok': False}
     try:
         for _ in range(60):
-            out['title'] = window.evaluate_js("document.querySelector('.setup-hero h1')?.textContent||''")
+            out['title'] = run_js(window, "document.querySelector('.setup-hero h1')?.textContent||''")
             if out['title']:
                 break
             time.sleep(0.5)
-        window.evaluate_js("fetch('/doctor',{method:'POST',headers:{'X-Studio':'1'}}).then(r=>r.json()).then(j=>window.kontrol=j.id);0")
+        run_js(window, "fetch('/doctor',{method:'POST',headers:{'X-Studio':'1'}}).then(r=>r.json()).then(j=>window.kontrol=j.id);0")
         for _ in range(80):
-            out['doctor'] = window.evaluate_js('window.kontrol?JSON.stringify(window.kontrol):""')
+            out['doctor'] = run_js(window, 'window.kontrol?JSON.stringify(window.kontrol):""')
             if out['doctor']:
                 break
             time.sleep(0.5)
         report = json.loads(out['doctor'])
         out['doctor'] = {k: report[k] for k in ('ok', 'system', 'python_version', 'server')}
-        out['prompt'] = window.evaluate_js('promptsCache.Claude')
-        out['engine'] = window.evaluate_js('navigator.userAgent')
+        out['prompt'] = run_js(window, 'promptsCache.Claude')
+        out['engine'] = run_js(window, 'navigator.userAgent')
         out['ok'] = bool(out['title'] and report['ok'] and report['server']['ai_studio'] and ('uygulaması açık' in out['prompt']) == bool(getattr(sys, 'frozen', False)))
         time.sleep(float(os.environ.get('AI_STUDIO_TEST_HOLD', '0')))
     except Exception:

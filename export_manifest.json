@@ -8,12 +8,12 @@
       "bytes": 138
     },
     ".github/workflows/app.yml": {
-      "sha256": "a983e2db13322609c6e3f406e81f356290338a9a5ba22ac8c15118de070f6062",
-      "bytes": 2008
+      "sha256": "b2bfd9c28f49c41a3d2094f6b582c777cbf891167c5d95f4c5b7cd5b2bc3cdf5",
+      "bytes": 2098
     },
     ".github/workflows/test.yml": {
-      "sha256": "720d6b1793d5786d1d3fd5dbffd0a23703d9ba9647f321a581d48bb01e167c8f",
-      "bytes": 636
+      "sha256": "c8b3ca6c5a8d8385ec9caef4a8643327cdc7882b074a28decf89edb60ef143ca",
+      "bytes": 726
     },
     ".gitignore": {
       "sha256": "5026bf8bf0562505a98e8f5cab810b0b6d8892de72f97669d391f838c173f1ff",
@@ -80,8 +80,8 @@
       "bytes": 8376
     },
     "desktop.py": {
-      "sha256": "e662126fb3edadf063a14fb3f82d69f43332fc85ce28b3a66c85101423867466",
-      "bytes": 5494
+      "sha256": "1e5956436089b63232e5752a4c668e098780c4fe5c83855ca37cbe8f05bf7afd",
+      "bytes": 5735
     },
     "doctor.py": {
       "sha256": "ab0166a9ccad260d991e24502f76772eb36872081c99abf4958cb852f0510ae8",
@@ -124,8 +124,8 @@
       "bytes": 3839
     },
     "platform_runtime.py": {
-      "sha256": "0fa601a90370f6b590ee5eded41b37ac801d6ed973d64356be59f6666a897bf6",
-      "bytes": 18203
+      "sha256": "f458a673c1e803ae28a57d54806419aa8752c5541031549b5227b4c3d3dce94b",
+      "bytes": 18369
     },
     "project.py": {
       "sha256": "0c4d0c177bdc7c974e792f667801532387c64d1d92783b9bcb0b3e7a0c59631d",
@@ -164,16 +164,16 @@
       "bytes": 4156
     },
     "studio.py": {
-      "sha256": "7fb35129e8ce42c9827fc482ebee97131be51ad35cdc7b21069ee8f7e96a3b39",
-      "bytes": 27970
+      "sha256": "3d4dee2ac93e65ed5b4d0487b388e55d0fc83d4455fb2e61154f28f795c3a027",
+      "bytes": 28280
     },
     "test_public_clean.py": {
       "sha256": "52c1c04d6f9089f57f251e40e1a229f164c8a0749548e98718e93f0e421cc2c2",
       "bytes": 2902
     },
     "test_runtime_and_providers.py": {
-      "sha256": "91f1f5294fb0a17af786b577bbf6b9e1c3d9cdade108f5aead7c73f52cb451f4",
-      "bytes": 53298
+      "sha256": "cf61d721f4afa049c4aac35dbbfe8bcc173e6bc027f26dd4dbefa15788c2ada4",
+      "bytes": 54182
     },
     "updates.py": {
       "sha256": "2854b958f45e72247233bc36759b1cbd5cc591f1060dd355536ff488df21f63d",

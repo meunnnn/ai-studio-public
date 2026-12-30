@@ -1,7 +1,7 @@
 """AI Studio yerel sunucusu (yalnızca 127.0.0.1).
 Kişisel veriler ve API anahtarları kod klasörüne girmez; ~/.ai-studio-public altında tutulur."""
 # shutil, tempfile ve timedelta diğer modüllere `from studio import *` ile geçer
-import contextlib, http.client, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse, webbrowser
+import contextlib, http.client, json, os, re, shutil, signal, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.parse, webbrowser
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -87,6 +87,11 @@ class Server(ThreadingHTTPServer):
     # Windows'ta bu seçenek aynı portu iki programın paylaşmasına yol açar; macOS/Linux'ta ise hemen yeniden açılabilmek için gerekir.
     allow_reuse_address = not platform_runtime.IS_WIN
     daemon_threads = True
+
+    def server_bind(self):
+        """HTTPServer burada bilgisayarın tam alan adını sorar; macOS'ta bu yarım dakika sürebiliyor ve açılış zaman aşımına uğruyor."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def snapshot(since: int) -> dict:

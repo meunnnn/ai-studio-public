@@ -394,7 +394,9 @@ def restrict_permissions(path: Path) -> bool:
             domain = os.environ.get('USERDOMAIN', '')
             principal = f'{domain}\\{user}' if domain else user
             r = subprocess.run(
-                ['icacls', str(path), '/inheritance:r', '/grant:r', f'{principal}:(F)'],
+                ['icacls', str(path), '/inheritance:r', '/grant:r', f'{principal}:(F)',
+                 # Devralınmamış SYSTEM, Administrators ve OWNER RIGHTS izinleri de kalkar
+                 '/remove:g', '*S-1-5-18', '*S-1-5-32-544', '*S-1-3-4'],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 timeout=8,

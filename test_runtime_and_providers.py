@@ -443,6 +443,10 @@ class HardeningTests(unittest.TestCase):
         if os.name == 'nt':
             acl = subprocess.run(['icacls', str(config.credentials_path())], capture_output=True, text=True, errors='replace').stdout
             self.assertEqual(acl.count(':('), 1, acl)
+            subprocess.run(['icacls', str(f), '/inheritance:d', '/grant', '*S-1-5-18:(F)', '*S-1-5-32-544:(F)', '*S-1-3-4:(F)'], check=True, capture_output=True)
+            self.assertTrue(platform_runtime.restrict_permissions(f))
+            acl = subprocess.run(['icacls', str(f)], capture_output=True, text=True, errors='replace').stdout
+            self.assertEqual(acl.count(':('), 1, acl)
         else:
             f.chmod(0o755)
             self.assertEqual(config.credentials_path().stat().st_mode & 0o777, 0o600)
@@ -958,6 +962,16 @@ class HardeningTests(unittest.TestCase):
                 jobs.spool()
             note.assert_called_once_with({'text': 'not', 'uid': 'u1'})
             self.assertEqual([f.name for f in box.iterdir()], ['b.bad'])
+
+    def test_mac_start_needs_no_name_lookup_and_no_eval(self):
+        import desktop, studio
+        with mock.patch('socket.getfqdn', side_effect=AssertionError('alan adı sorgusu')):
+            studio.Server(('127.0.0.1', 0), studio.Handler).server_close()
+        window = mock.Mock()
+        with mock.patch.object(sys, 'platform', 'darwin'):
+            desktop.run_js(window, '1')
+        window.run_js.assert_called_once_with('1')
+        window.evaluate_js.assert_not_called()
 
     def test_unreleased_menu_bar_is_only_in_the_test_environment(self):
         import config
