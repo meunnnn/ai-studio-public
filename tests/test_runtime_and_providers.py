@@ -614,6 +614,7 @@ class HardeningTests(unittest.TestCase):
             with (mock.patch.dict(os.environ, {'AI_STUDIO_RELEASES': f'http://127.0.0.1:{self.port}/liste'}),
                   mock.patch.object(updates, 'package_name', return_value='AI-Studio-Windows.exe'),
                   mock.patch.object(updates, 'target', return_value=app),
+                  mock.patch.object(updates, 'VERSION', '1.0.0'),  # Deneme sürümleri buna göre eski ya da yeni
                   mock.patch.object(updates.platform_runtime, 'IS_WIN', True),
                   mock.patch.object(updates.platform_runtime, 'IS_MAC', False),
                   mock.patch.object(updates.time, 'sleep')):

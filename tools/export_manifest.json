@@ -44,8 +44,8 @@
       "bytes": 2872
     },
     "docs/SURUMLER.md": {
-      "sha256": "112906378cf194a44dfdd6d448a7ab269bc130c00c42aa5e2708ea0eb68b1d18",
-      "bytes": 932
+      "sha256": "15eab64216df9c9f40bf163da6732f18306f70f3bf8798c9290a0c0fecac5139",
+      "bytes": 1364
     },
     "src/autopilot.py": {
       "sha256": "c71ca7cb237ef1cac7e27fe4e12b462dad0c9660fcdea504cf300dae6b33d18a",
@@ -148,7 +148,7 @@
       "bytes": 28577
     },
     "src/updates.py": {
-      "sha256": "aae740bdc0fff9d05391b10b6b0f8f302c7a80289abd62727dc9b1dfcc4f690f",
+      "sha256": "4baf7c5ad9213b036b0660a13fd507def038b3debc208f1f48d1c19b255e842c",
       "bytes": 13965
     },
     "studio.py": {
@@ -160,8 +160,8 @@
       "bytes": 2970
     },
     "tests/test_runtime_and_providers.py": {
-      "sha256": "3913afd90fe370f1bb716b0de05b6b270de65736aa451983f45f03c088c8fec6",
-      "bytes": 61892
+      "sha256": "e3c0269d177bca868d0ecf749086bf2cbdb9fccfa7512fa22e890c19ef5bd850",
+      "bytes": 62007
     },
     "tools/build_app.py": {
       "sha256": "6ed5003fb1e14a37a162882fcb4c6eac2ca815d874e84d4b96d2035e76698ec0",

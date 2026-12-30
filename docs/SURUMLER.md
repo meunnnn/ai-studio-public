@@ -4,6 +4,15 @@ Yeni sürüm çıkarmak için: `updates.py` içindeki `VERSION` değerini artır
 
 Güncelleme isteğe bağlıdır. Zorunlu olması için başlığa `zorunlu` yaz: `## 1.2.3 · zorunlu`. O zaman daha eski sürümü kullananlar devam edebilmek için güncellemek zorunda kalır ve zorunlu sürümden öncesine dönülemez.
 
+## 1.1.0
+
+- Ekip ve roller: her alanda ana, destek ve yedek ajanı kaydırıcılarla seç, işler role göre dağılsın
+- Autopilot'ta hangi ajanların çalışacağını seçebilirsin
+- Kod çalıştırılmadan incelendiyse onay ekranında belirgin uyarı
+- Kayıtlarda CLI'nin gerçekten kullandığı model adı
+- İlk kurulumda sıradaki adım ve eksikler açıkça yazıyor
+- Karar verdikten sonra konuşma da güncelleniyor
+
 ## 1.0.0
 
 - Claude, Codex ve Gemini tek panelde, kendi hesabınla
