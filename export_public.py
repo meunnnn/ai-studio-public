@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 
 ALLOWLIST = {
     '.gitattributes',
+    '.github/workflows/app.yml',
     '.github/workflows/test.yml',
     '.gitignore',
     'Baslat.cmd',
@@ -21,8 +22,10 @@ ALLOWLIST = {
     'app.js',
     'autopilot.py',
     'board.py',
+    'build_app.py',
     'config.py',
     'crew.py',
+    'desktop.py',
     'doctor.py',
     'export_manifest.json',
     'export_public.py',
@@ -35,6 +38,7 @@ ALLOWLIST = {
     'project.py',
     'providers.py',
     'recall.py',
+    'requirements-app.txt',
     'review.py',
     'rounds.py',
     'studio.py',
@@ -136,7 +140,7 @@ def scan_directory(root: Path = ROOT) -> list[str]:
             if platform_runtime.is_link_or_junction(base / d):
                 issues.append(f'{(base / d).relative_to(root).as_posix()}: sembolik bağlantı veya junction yasak')
                 dirnames.remove(d)
-            elif d == '__pycache__' or d == '.git' and base == root:
+            elif d == '__pycache__' or d in ('.git', 'dist') and base == root:
                 dirnames.remove(d)
         for fname in filenames:
             path = base / fname

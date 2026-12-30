@@ -1,6 +1,6 @@
 # Katkı Rehberi
 
-1. **Harici paket yok.** Sunucu yalnızca Python 3.11+ standart kütüphanesini, arayüz saf HTML/CSS/JS kullanır.
+1. **Harici paket yok.** Sunucu yalnızca Python 3.11+ standart kütüphanesini, arayüz saf HTML/CSS/JS kullanır. Tek istisna masaüstü paketidir: `requirements-app.txt` yalnızca onu derlerken gerekir.
 2. **Windows ve macOS birlikte.** Süreç, yol ve izin işleri için `platform_runtime.py` katmanını kullan.
 3. **Testler ve manifest.** Göndermeden önce çalıştır:
 

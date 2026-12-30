@@ -80,6 +80,7 @@ def write_report(e: dict, kw: dict) -> None:
 PORT = 8765
 host = f'127.0.0.1:{PORT}'
 boot = str(time.time_ns())
+front = None  # Masaüstü uygulaması, penceresini öne getiren işlevi buraya koyar
 
 
 class Server(ThreadingHTTPServer):
@@ -260,6 +261,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if self.path == '/quota':
             return self.send(json.dumps({'id': rounds.refresh()}).encode('utf8'))
+        if self.path == '/front':
+            if front:
+                front()
+            return self.send(json.dumps({'id': bool(front)}).encode('utf8'))
         if self.path == '/shutdown':
             self.send(b'{"id": true}')
             threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -419,19 +424,24 @@ def open_panel(wanted: int = 0, browser: bool = True) -> int:
     return 0
 
 
+def tell(port: int, path: str):
+    """Çalışan kendi sunucumuza komut gönderir; ulaşılamazsa None."""
+    link = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+    try:
+        link.request('POST', path, headers={'Origin': f'http://127.0.0.1:{port}', 'X-Studio': '1'})
+        return json.loads(link.getresponse().read()).get('id')
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        return None
+    finally:
+        link.close()
+
+
 def stop_running() -> int:
     port = running_port()
     if not port:
         print('Çalışan bir AI Studio sunucusu yok.')
         return 0
-    link = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
-    try:
-        link.request('POST', '/shutdown', headers={'Origin': f'http://127.0.0.1:{port}', 'X-Studio': '1'})
-        link.getresponse().read()
-    except (OSError, http.client.HTTPException):
-        pass
-    finally:
-        link.close()
+    tell(port, '/shutdown')
     end = time.monotonic() + 15
     while time.monotonic() < end:
         if not platform_runtime.studio_at(port, 0.5):
@@ -479,14 +489,15 @@ def main(argv: list[str] | None = None) -> int:
     return serve()
 
 
-def serve() -> int:
+def prepare() -> Server:
+    """Portu ve veri klasörünü alır, önceki işleri geri yükler, arka plan işçilerini başlatır."""
     platform_runtime.unseen()
     try:
         server = Server(('127.0.0.1', PORT), Handler)
     except OSError:
         sys.exit(f'{PORT} portu kullanımda. AI Studio zaten açık olabilir; değilse başka port seç: --port {PORT + 1}')
-    held = platform_runtime.lock_home()
-    if not held:
+    server.home_lock = platform_runtime.lock_home()  # Sunucu yaşadıkça tutulur; nesne silinirse kilit de bırakılır
+    if not server.home_lock:
         server.server_close()
         other = running_port()
         sys.exit('AI Studio bu veri klasörüyle zaten açık' + (f': http://127.0.0.1:{other}/' if other else '.'))
@@ -505,6 +516,23 @@ def serve() -> int:
         safely(ledger.publish, p)
     for task in (jobs.worker, crew.pulse):
         threading.Thread(target=task, daemon=True).start()
+    return server
+
+
+def finish() -> None:
+    """Süren onay yazımı bitsin, sonra günlük kilitliyken alt süreçler kapansın:
+    yarım kalan işler hata değil "yarıda kaldı" sayılır ve sonraki açılışta sürdürülebilir."""
+    import rounds
+    lock.acquire(timeout=20)
+    rounds.stop_all()
+    with contextlib.suppress(OSError):
+        (platform_runtime.data_home() / 'server.json').unlink(missing_ok=True)
+    print('AI Studio kapatıldı.', flush=True)
+    os._exit(0)
+
+
+def serve() -> int:
+    server = prepare()
 
     def stop(*_):
         raise KeyboardInterrupt
@@ -516,14 +544,8 @@ def serve() -> int:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
-    # Süren onay yazımı bitsin, sonra günlük kilitliyken alt süreçler kapansın:
-    # yarım kalan işler hata değil "yarıda kaldı" sayılır ve sonraki açılışta sürdürülebilir.
-    lock.acquire(timeout=20)
-    rounds.stop_all()
-    with contextlib.suppress(OSError):
-        state.unlink(missing_ok=True)
-    print('AI Studio kapatıldı.', flush=True)
-    os._exit(0)
+    finish()
+    return 0
 
 
 if __name__ == '__main__':

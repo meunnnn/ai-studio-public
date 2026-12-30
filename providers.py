@@ -2,7 +2,7 @@
 Sıfır harici Python paketi kullanır (yalnızca standart kütüphane urllib.request + codecs UTF-8 artımlı çözücü).
 Ortak hata kodları: AUTH, QUOTA, TIMEOUT, NETWORK, CANCELLED, CONFIG."""
 from __future__ import annotations
-import base64, codecs, contextlib, http.client, json, mimetypes, re, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, codecs, contextlib, http.client, json, mimetypes, re, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from typing import Callable
 import config, platform_runtime
@@ -453,6 +453,18 @@ def setup_prompts(repo_root: Path | None = None, port: int = 8765) -> dict[str, 
     note = '' if repo_root else " (Windows'ta `python3` yerine `python`)"
     at = '' if port == 8765 else f' --port {port}'
     panel = f'http://127.0.0.1:{port}/#kurulum'
+    if repo_root and getattr(sys, 'frozen', False):  # İndirilen uygulamada kaynak klasörü ve studio.py yoktur
+        return {
+            agent: (
+                f'Bilgisayarımda AI Studio uygulaması açık. Seni ({label}) ona bağlamak istiyorum.\n'
+                'Güvenlik kuralları: Sohbette benden API anahtarı veya parola isteme, uzaktan betik indirme ve onayım olmadan dosya değiştirme.\n'
+                'Lütfen sırayla şunları yap:\n'
+                f'1. {step}\n'
+                f'2. API anahtarı kullanacaksam onu sohbete değil yalnızca AI Studio\'nun "LLM Bağla" ekranına girmemi söyle.\n'
+                f'3. "LLM Bağla" ekranında {agent} kartında "Test Et" ve "Bağla ve Etkinleştir" düğmelerine basmam için yol göster, sonra durumu kısaca özetle.'
+            )
+            for agent, (label, step) in PROMPT_STEPS.items()
+        }
     return {
         agent: (
             f'Bilgisayarımdaki yerel AI Studio paneline ("{folder}") seni ({label}) bağlamak istiyorum.\n'

@@ -16,3 +16,6 @@ hold*
 off*
 *.log
 *.tmp
+dist/
+build/
+*.spec

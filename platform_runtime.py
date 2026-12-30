@@ -161,7 +161,8 @@ API_ENV_PATTERN = re.compile(
 )
 # Panel bir Claude Code oturumundan başlatılırsa o oturumun değişkenleri alt sürece geçmemeli.
 # Kullanıcının kalıcı ayarları (yapılandırma klasörü, abonelik belirteci, Git Bash yolu) korunur.
-NESTED_ENV_PATTERN = re.compile(r'^CLAUDE(?!_CONFIG_DIR$|_CODE_OAUTH_TOKEN$|_CODE_GIT_BASH_PATH$)', re.I)
+# _PYI_: paketlenmiş uygulamanın kendi değişkenleri; Python ile yazılmış CLI'leri şaşırtır.
+NESTED_ENV_PATTERN = re.compile(r'^(?:CLAUDE(?!_CONFIG_DIR$|_CODE_OAUTH_TOKEN$|_CODE_GIT_BASH_PATH$)|_PYI_|_MEI)', re.I)
 
 
 def isolated_cli_env(extra: dict[str, str] | None = None) -> dict[str, str]:

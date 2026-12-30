@@ -545,6 +545,7 @@ class HardeningTests(unittest.TestCase):
             ctx.exception.close()
             self.assertIn(f'--port {port}' if port != 8765 else 'studio.py', self.call(port, '/setup')['prompts']['Claude'])
             self.assertTrue(self.call(port, '/settings', {'paid_failover': True})['id'])
+            self.assertFalse(self.call(port, '/front', {})['id'], 'Tarayıcı kipinde öne getirilecek pencere yok')
 
             # İlk kurulum: proje, kod klasörü, sahte CLI ile bağlantı testi ve etkinleştirme
             self.call(port, '/projects/add', {'name': 'Deneme', 'path': str(code)})

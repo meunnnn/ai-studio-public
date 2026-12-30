@@ -7,7 +7,26 @@
 - **Onaysız dosya değişmez:** Ajanlar kod klasörünün kopyasında çalışır. Farkı görüp onaylamadan gerçek dosyaların değişmez.
 - **Ortak ekip defteri:** Bir modelin aldığı karar (`KARAR:`), bulduğu hata (`BULGU:`) veya itirazı (`İTİRAZ:`) diğer modellerin sonraki istemlerine eklenir.
 
-## Kurulum (Windows ve macOS)
+## Uygulama olarak indir (Python gerekmez)
+
+[Son sürüm](../../releases/latest) sayfasından bilgisayarına uygun dosyayı indir. AI Studio kendi penceresinde açılır.
+
+| Bilgisayar | Dosya |
+|---|---|
+| Windows 10/11 | `AI-Studio-Windows.exe` |
+| Mac, M serisi işlemci | `AI-Studio-Mac-Apple-Silicon.dmg` |
+| Mac, Intel işlemci | `AI-Studio-Mac-Intel.dmg` |
+
+Mac'inin işlemcisi **Apple menüsü > Bu Mac Hakkında** ekranında yazar.
+
+Uygulama henüz imzalı olmadığı için ilk açılışta uyarı çıkar. Yalnızca bu sayfadan indirdiğin dosyaya izin ver:
+
+- **Windows:** "Windows bilgisayarınızı korudu" ekranında **Ek bilgi → Yine de çalıştır**.
+- **Mac:** `.dmg` dosyasını aç, **AI Studio**'yu **Applications** klasörüne sürükle ve bir kez açmayı dene. Uyarıyı kapat, **Sistem Ayarları → Gizlilik ve Güvenlik** ekranının altındaki **Yine de Aç** düğmesine bas ([Apple'ın anlatımı](https://support.apple.com/en-us/102445)).
+
+Claude, Codex veya Gemini bağlantısı uygulamanın içinde gelmez; aşağıdaki [LLM bağlama](#llm-bağlama) bölümündeki gibi kendi CLI'ni veya API anahtarını bağlarsın. Uygulama açıkken panel tarayıcıdan da kullanılabilir. Pencereyi kapatınca sunucu da kapanır; süren iş varsa önce sorar.
+
+## Kaynaktan, tarayıcıda çalıştır (Windows ve macOS)
 
 Tek gereksinim **Python 3.11 veya üzeri** ([python.org](https://www.python.org/downloads/)). `pip` paketi gerekmez.
 
@@ -112,6 +131,8 @@ python test_runtime_and_providers.py -v
 ```
 
 Aynı testler GitHub Actions üzerinde Windows, macOS ve Ubuntu'da çalışır.
+
+Masaüstü paketini kendin derlemek için: `pip install -r requirements-app.txt` ve `python build_app.py`. Paket `dist` klasörüne yazılır.
 
 ## Lisans
 
