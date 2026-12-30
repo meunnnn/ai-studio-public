@@ -8,8 +8,8 @@
       "bytes": 138
     },
     ".github/workflows/app.yml": {
-      "sha256": "d39cb7b5c98ae30cff2b3c61193d982ab232227464c0a54d3f5da39f8df2e4c9",
-      "bytes": 2931
+      "sha256": "e324ad76fced46ef8929cb466d1747e856448b5a015b03859e455e5366d0633f",
+      "bytes": 2949
     },
     ".github/workflows/test.yml": {
       "sha256": "c8b3ca6c5a8d8385ec9caef4a8643327cdc7882b074a28decf89edb60ef143ca",
