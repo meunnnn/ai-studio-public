@@ -147,6 +147,26 @@ def note(x: dict) -> str:
         return key
 
 
+def spool() -> None:
+    """Panel kapalıyken başka oturumların history/bridge klasörüne bıraktığı notları alır."""
+    try:
+        waiting = sorted((config.history_dir() / 'bridge').glob('*.json'), key=lambda f: f.stat().st_mtime_ns)
+    except OSError:
+        return
+    for f in waiting:
+        safely(take, f)  # Kilitli dosya sonraki turda yeniden denenir, kuyruk durmaz
+
+
+def take(f: Path) -> None:
+    try:
+        note(json.loads(f.read_text('utf8')))
+    except (AttributeError, KeyError, TypeError, ValueError) as err:
+        print('Köprü mesajı okunamadı:', f.name, err, file=sys.stderr)
+        f.replace(f.with_suffix('.bad'))
+        return
+    f.unlink()
+
+
 def retry(key: str) -> str:
     with lock:
         events = rows()
@@ -1078,6 +1098,7 @@ def worker():
     while True:
         time.sleep(0.5)
         try:
+            spool()
             launch()
             board.tick()
             shots.tick()

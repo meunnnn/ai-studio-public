@@ -42,14 +42,21 @@ def testing() -> bool:
     return os.environ.get('AI_STUDIO_TEST') == '1'
 
 
+def records_home() -> Path:
+    """Konuşma kayıtlarının ve proje klasörlerinin yeri. AI_STUDIO_RECORDS verilirse ayarlardan, anahtarlardan
+    ve büyük eklerden ayrı durur; böylece kayıtlar eşitlenen bir klasörde olabilir, gerisi olmaz."""
+    other = os.environ.get('AI_STUDIO_RECORDS', '').strip()
+    return Path(other).expanduser().absolute() if other else platform_runtime.data_home()
+
+
 def projects_dir() -> Path:
-    p = platform_runtime.data_home() / 'Projeler'
+    p = records_home() / 'Projeler'
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
 def history_dir() -> Path:
-    p = platform_runtime.data_home() / 'history'
+    p = records_home() / 'history'
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -204,7 +211,7 @@ def checked_code_path(text: str) -> str:
     if not path.is_absolute() or not path.is_dir():
         raise ValueError('Kod klasörü bulunamadı. Tam yolunu yaz')
     path = path.resolve()
-    own = (Path(__file__).resolve().parent, platform_runtime.data_home().resolve())
+    own = (Path(__file__).resolve().parent, platform_runtime.data_home().resolve(), records_home().resolve())
     if Path.home().resolve().is_relative_to(path) or any(path.is_relative_to(x) or x.is_relative_to(path) for x in own):
         raise ValueError('Yalnızca projenin kendi kod klasörünü seç')
     return str(path)

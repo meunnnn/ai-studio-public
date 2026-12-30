@@ -943,6 +943,22 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (self.tmp / 'a').iterdir()), ['kacak.txt', 'llama-server'])
         self.assertFalse((self.tmp.parent / 'kacak.txt').exists())
 
+    def test_records_can_live_apart_and_waiting_notes_are_taken(self):
+        import config, jobs
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, AI_STUDIO_RECORDS=t):
+            self.assertEqual(config.projects_dir(), Path(t).absolute() / 'Projeler')
+            self.assertNotEqual(config.config_path().parent, Path(t).absolute())
+            with self.assertRaises(ValueError):
+                config.checked_code_path(str(config.projects_dir()))
+            box = config.history_dir() / 'bridge'
+            box.mkdir()
+            (box / 'a.json').write_text('{"text": "not", "uid": "u1"}', 'utf8')
+            (box / 'b.json').write_text('bozuk', 'utf8')
+            with mock.patch.object(jobs, 'note') as note:
+                jobs.spool()
+            note.assert_called_once_with({'text': 'not', 'uid': 'u1'})
+            self.assertEqual([f.name for f in box.iterdir()], ['b.bad'])
+
     def test_unreleased_menu_bar_is_only_in_the_test_environment(self):
         import config
         with mock.patch.dict(os.environ):

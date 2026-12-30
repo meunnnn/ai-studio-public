@@ -136,7 +136,7 @@ Lütfen sırayla şunları yap:
 
 ## Verilerin nerede?
 
-Ayarlar, konuşmalar ve anahtarlar kod klasörüne girmez; ev klasöründeki `.ai-studio-public` içinde durur. Başka bir yer seçmek için `AI_STUDIO_HOME` ortam değişkenini ayarla. Ayrıntılar: [SECURITY.md](SECURITY.md).
+Ayarlar, konuşmalar ve anahtarlar kod klasörüne girmez; ev klasöründeki `.ai-studio-public` içinde durur. Başka bir yer seçmek için `AI_STUDIO_HOME` ortam değişkenini ayarla. Yalnızca konuşma kayıtlarını ve proje klasörlerini ayırmak için `AI_STUDIO_RECORDS` kullanılır. Ayrıntılar: [SECURITY.md](SECURITY.md).
 
 ## Testler
 
