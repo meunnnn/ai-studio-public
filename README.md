@@ -56,7 +56,7 @@ Tek gereksinim **Python 3.11 veya üzeri** ([python.org](https://www.python.org/
 
 Panel `http://127.0.0.1:8765/` adresini kullanır. Bu port doluysa sıradaki boş portu seçer ve doğru adresi kendisi açar.
 
-Sunucu arka planda çalışır. Kapatmak için **Dosya** menüsündeki **AI Studio'yu kapat** seçeneğini kullan.
+Sunucu arka planda çalışır. Kapatmak için sol alttaki **Ayarlar** menüsünden **AI Studio'yu kapat** seçeneğini kullan.
 
 ### Terminalden
 

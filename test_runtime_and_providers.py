@@ -943,6 +943,17 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (self.tmp / 'a').iterdir()), ['kacak.txt', 'llama-server'])
         self.assertFalse((self.tmp.parent / 'kacak.txt').exists())
 
+    def test_unreleased_menu_bar_is_only_in_the_test_environment(self):
+        import config
+        with mock.patch.dict(os.environ):
+            os.environ.pop('AI_STUDIO_TEST', None)
+            self.assertFalse(config.testing())
+            os.environ['AI_STUDIO_TEST'] = '1'
+            self.assertTrue(config.testing())
+        here = Path(__file__).parent
+        self.assertEqual((here / 'panel.html').read_bytes().count(b'<body>'), 1)
+        self.assertIn('body:not(.test) #menubar', (here / 'app.css').read_text('utf8'))
+
     def test_readme_prompts_match_the_app(self):
         import providers
         readme = (ROOT / 'README.md').read_text('utf8')

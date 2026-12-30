@@ -2,6 +2,8 @@
 /* AI Studio Public Arayüzü — dinamik LLM Bağla kurulum ekranı, hazır promptlar ve yerel proje yönetimi. */
 const $=id=>document.getElementById(id);
 const AGENTS=['Codex','Claude','Gemini'];
+// Test ortamı: yayına hazır olmayan özellikler yalnızca burada açılır
+const TEST=document.body.classList.contains('test');
 const MODES=[
  ['Görev','Seçtiğin ajanlar aynı işi ayrı ayrı yapar'],
  ['Grup sohbeti','Sırayla konuşurlar, sonraki öncekileri okur'],
@@ -302,7 +304,7 @@ function draw(){
  else if(S.view==='kurulum')drawSetup();
  else drawLog();
  if(card){const key=cardKey();if(card.dataset.key!==key){const f=card.contains(document.activeElement);card.replaceChildren(...cardBody(cardFor));card.dataset.key=key;if(f)card.querySelector('button')?.focus()}}
- const n=waitingProps(S.project).length;document.title=(n?'('+n+') ':'')+'AI Studio'}
+ const n=waitingProps(S.project).length;document.title=(n?'('+n+') ':'')+'AI Studio'+(TEST?' · Test':'')}
 
 function drawRail(){
  const list=projects(),here=S.project?waitingProps(S.project).length:0,needSetup=data.setup?.needsOnboarding;
@@ -1078,7 +1080,7 @@ function edit(cmd){
  if(cmd==='paste'){if(!f)return toast('Önce yazacağın alana tıkla.');return navigator.clipboard.readText().then(t=>{f.focus();document.execCommand('insertText',false,t)}).catch(()=>toast(KEY+'V ile yapıştırabilirsin.'))}
  if(!document.execCommand(cmd)&&(cmd==='copy'||cmd==='cut'))toast('Önce bir metin seç.')}
 function setSide(on){keep.set('side',on);document.body.classList.toggle('norail',!on)}
-document.body.classList.toggle('norail',!keep.get('side',true));
+document.body.classList.toggle('norail',TEST&&!keep.get('side',true));
 const link=(icon,label,props)=>h('a',{class:'item',...props},ic(icon),h('span',{text:label}));
 const short=(b,k)=>{b.append(h('kbd',{text:k}));return b};
 const BAR=[
@@ -1121,7 +1123,11 @@ const BAR=[
   entry('check','Bağlantı ve ortam denetimi',x(()=>go('#kurulum'))),
   entry('help','Hakkında',x(about))]]
 ];
-const barMenus=BAR.map(([name,fill])=>{
+if(!TEST){ // Yayındaki görünüm: çubuk yerine tek Ayarlar menüsü
+ $('settingsSpot').append($('updateSpot'));put('settings',ic('more',18),h('span',{text:'Ayarlar'}));
+ menu($('settings'),$('settingsMenu'),M=>{if(!data)return [];const x=fn=>()=>{M.close();fn?.()},[file,,,tools,help]=BAR.map(b=>b[1](x));return [
+  entry('log','Günlük',x(()=>go('#gunluk'))),file[4],...tools.slice(2),...help.slice(0,2),help[4],h('hr'),file.at(-1)]})}
+const barMenus=(TEST?BAR:[]).map(([name,fill])=>{
  const btn=h('button',{type:'button',class:'menutop',text:name,'aria-haspopup':'true','aria-expanded':'false'}),pop=h('div',{class:'pop',hidden:true});
  $('menus').append(h('div',{class:'hold'},btn,pop));
  const M=menu(btn,pop,M=>data?fill(fn=>()=>{M.close();fn?.()}):[h('div',{class:'mut small',style:'padding:8px 12px',text:'AI Studio sunucusuna bağlanılıyor…'})]);

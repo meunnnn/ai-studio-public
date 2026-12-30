@@ -36,24 +36,24 @@
       "bytes": 5744
     },
     "README.md": {
-      "sha256": "610778f1dbb5e683e06f167f7e005e482c1580519e5a8828a4adbc6b55a9afd7",
-      "bytes": 11956
+      "sha256": "e2f1e74025beb54275a1188bd14cdbf4507905c2d109eca1ecf9f5559dc0d626",
+      "bytes": 11969
     },
     "SECURITY.md": {
       "sha256": "c5e44df1d1759bad0ed4d65c44140a1f026e73c9ff8171de9a12ca559961da79",
       "bytes": 2872
     },
     "SURUMLER.md": {
-      "sha256": "0e4331e70ddbf51ecab25f8728dffd2fbb5138712e252d78b9bc452e664a28d7",
-      "bytes": 954
+      "sha256": "112906378cf194a44dfdd6d448a7ab269bc130c00c42aa5e2708ea0eb68b1d18",
+      "bytes": 932
     },
     "app.css": {
-      "sha256": "806bdd9b4868e5fa9299ec2138cb2c637508c994e8e9f0502e793ce84d310694",
-      "bytes": 26842
+      "sha256": "b9497b9c23dd89ccf86477d95903667000a91edac5bb62e2073fb370bf1912b5",
+      "bytes": 27243
     },
     "app.js": {
-      "sha256": "9601351dc8e063e06465deed4ec05fa9706976cfe0c353c2b07083751f1e7c28",
-      "bytes": 128555
+      "sha256": "1ba9aa3f0dd203328ebd660e9870d6737f45847eca68a2a3a1c3d8ce215cb472",
+      "bytes": 129166
     },
     "autopilot.py": {
       "sha256": "d0ee252c47e11cce17bbe851d5e8969100d9059a9bc57786908c9035cb6073d1",
@@ -72,8 +72,8 @@
       "bytes": 8968
     },
     "config.py": {
-      "sha256": "df7de5c1c6697ed9184687834a30efd048558ffaf4df981e902b91e3b03da780",
-      "bytes": 15010
+      "sha256": "21d003e6e0951fd0a832e88c6fb58c31db6dfc1fc6d69e8428764a3e2dbd052b",
+      "bytes": 15185
     },
     "crew.py": {
       "sha256": "fae4272803bef7dabbdd5def09804b941a580f7afb1597631dd65063c4a96324",
@@ -120,8 +120,8 @@
       "bytes": 22169
     },
     "panel.html": {
-      "sha256": "dc184e50ec88410fdebc5775a09e96f54c55ce47b051474ff753a15e7c00d15b",
-      "bytes": 3625
+      "sha256": "c6d650fe603c85b67edcdd8f67d47347911eef037310cccb079fddaaf802931a",
+      "bytes": 3839
     },
     "platform_runtime.py": {
       "sha256": "0fa601a90370f6b590ee5eded41b37ac801d6ed973d64356be59f6666a897bf6",
@@ -164,16 +164,16 @@
       "bytes": 4156
     },
     "studio.py": {
-      "sha256": "1d196623ba7ba5c260bbdd98e52a25d9d33874cbd25976923fa045d5148e06dc",
-      "bytes": 27870
+      "sha256": "7fb35129e8ce42c9827fc482ebee97131be51ad35cdc7b21069ee8f7e96a3b39",
+      "bytes": 27970
     },
     "test_public_clean.py": {
       "sha256": "52c1c04d6f9089f57f251e40e1a229f164c8a0749548e98718e93f0e421cc2c2",
       "bytes": 2902
     },
     "test_runtime_and_providers.py": {
-      "sha256": "1ee6e5987c689db0540be19156655fe02c25496cfcc8248b381a7c04a90354aa",
-      "bytes": 51840
+      "sha256": "4e9b891345c72d275abace73fd9d1db030477b85e6507a9616bc51b523ef102e",
+      "bytes": 52374
     },
     "updates.py": {
       "sha256": "2854b958f45e72247233bc36759b1cbd5cc591f1060dd355536ff488df21f63d",

@@ -37,6 +37,11 @@ def credentials_path() -> Path:
     return platform_runtime.data_home() / 'credentials.json'
 
 
+def testing() -> bool:
+    """Test ortamı mı? Henüz yayına hazır olmayan özellikler yalnızca burada görünür."""
+    return os.environ.get('AI_STUDIO_TEST') == '1'
+
+
 def projects_dir() -> Path:
     p = platform_runtime.data_home() / 'Projeler'
     p.mkdir(parents=True, exist_ok=True)

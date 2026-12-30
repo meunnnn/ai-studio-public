@@ -211,7 +211,8 @@ class Handler(BaseHTTPRequestHandler):
         proj_param = (query.get('project') or [''])[0]
 
         if route == '/':
-            return self.send((D / 'panel.html').read_bytes(), 'text/html')
+            page = (D / 'panel.html').read_bytes()
+            return self.send(page.replace(b'<body>', b'<body class="test">', 1) if config.testing() else page, 'text/html')
         if route == '/app.js':
             return self.send((D / 'app.js').read_bytes(), 'text/javascript')
         if route == '/app.css':

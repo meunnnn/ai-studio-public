@@ -36,7 +36,11 @@ svg{flex:none}
 .item small{display:block;color:var(--mut);font-size:13px;line-height:1.4}
 .pop hr{border:0;border-top:1px solid var(--p3);margin:6px}
 .count{min-width:22px;padding:1px 7px;border-radius:11px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;text-align:center;margin-left:auto}
-/* üst menü çubuğu */
+/* üst menü çubuğu: şimdilik yalnızca test ortamında, yayında yerini Ayarlar düğmesi tutar */
+body:not(.test) #menubar,.test #settings{display:none}
+#settingsMenu{width:300px}
+#settingsSpot{display:flex;align-items:center}#settingsSpot #settings{flex:1}
+#settingsSpot #updateSpot .hold{position:static}#settingsSpot #updateBox{left:0;right:auto;top:auto;bottom:calc(100% + 8px);width:300px}
 #menubar{flex:none;display:flex;align-items:center;height:34px;padding:0 8px;background:var(--p1);border-bottom:1px solid var(--line);font-size:14px;position:relative;z-index:12}
 #menus{display:flex;height:100%;align-items:center;flex:1}
 .menutop{height:28px;padding:0 10px;border-radius:7px;color:var(--mut)}
@@ -86,8 +90,8 @@ input[type=search],input[type=text],input[type=password],select{min-height:40px;
 .agent:hover,.agent[aria-expanded=true]{background:var(--p2)}
 .agent span:last-child{margin-left:auto;color:var(--mut);white-space:nowrap;font-size:13px}
 .agent.busy span:last-child{color:var(--c)}
-#pause{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:10px;font-size:14px;color:var(--mut);text-align:left}
-#pause:hover{background:var(--p2);color:var(--ink)}
+#pause,#settings{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:10px;font-size:14px;color:var(--mut);text-align:left}
+#pause:hover,#settings:hover{background:var(--p2);color:var(--ink)}
 #link{font-size:13px;color:var(--mut);padding:2px 12px}
 .card{position:fixed;z-index:30;width:300px;max-width:calc(100vw - 24px);padding:16px;border-radius:14px;background:var(--p2);border:1px solid var(--p3);box-shadow:0 12px 32px #0008;display:flex;flex-direction:column;gap:14px;font-size:14px}
 .card h3{font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
