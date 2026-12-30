@@ -65,7 +65,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          cd paket
+          set -euo pipefail
+          # Ekran görüntüsü de yüklenen işlerde dosyalar dist/ altında gelir; hepsi tek klasörde toplanır
+          mkdir cikti
+          find paket -type f \( -name '*.exe' -o -name '*.dmg' \) -exec mv {} cikti/ \;
+          cd cikti
+          [ "$(ls | wc -l)" = 3 ]
           sha256sum *.exe *.dmg | tee SHA256.txt
           # Sürüm GitHub sayfasından elle açılmışsa metnine dokunulmaz, yalnızca dosyalar eklenir
           if gh release view "$TAG" > /dev/null 2>&1; then
