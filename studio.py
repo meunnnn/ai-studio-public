@@ -273,6 +273,16 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError, OSError) as err:
                 return self.send(json.dumps({'error': str(err)[:200]}).encode('utf8'))
 
+        json_routes = {
+            '/job', '/cancel', '/decision', '/effort', '/retry', '/finish',
+            '/note', '/link', '/ledger', '/inspect', '/board', '/without',
+            '/ideas', '/kit', '/shots', '/open',
+            '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
+            '/projects/add', '/projects/remove',
+        }
+        if self.path not in json_routes:  # Gövdesi okunmadan kapanan bağlantıyı macOS sıfırlar, yanıt da kaybolur
+            with contextlib.suppress(ValueError):
+                self.rfile.read(max(0, min(int(self.headers.get('Content-Length') or '0'), 65536)))
         if self.path == '/quota':
             return self.send(json.dumps({'id': rounds.refresh()}).encode('utf8'))
         if self.path == '/front':
@@ -286,13 +296,6 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/doctor':
             return self.send(json.dumps({'id': doctor.run_diagnostics(D, PORT)}, ensure_ascii=False).encode('utf8'))
 
-        json_routes = {
-            '/job', '/cancel', '/decision', '/effort', '/retry', '/finish',
-            '/note', '/link', '/ledger', '/inspect', '/board', '/without',
-            '/ideas', '/kit', '/shots', '/open',
-            '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
-            '/projects/add', '/projects/remove',
-        }
         if self.path in json_routes:
             try:
                 size = int(self.headers.get('Content-Length') or '0')
