@@ -134,20 +134,32 @@ Lütfen sırayla şunları yap:
 
 </details>
 
+## Klasörler
+
+| Klasör | İçinde ne var? |
+|---|---|
+| [`src/`](src) | Programın kodu |
+| [`web/`](web) | Ekran: sayfa, görünüm ve düğmeler |
+| [`docs/`](docs) | Sürüm notları, güvenlik ve katkı kuralları |
+| [`tests/`](tests) | Testler |
+| [`tools/`](tools) | Uygulama paketleme ve gizlilik taraması |
+
+Ana klasörde yalnızca başlatıcılar durur: `Baslat.cmd` (Windows), `Baslat.command` (Mac) ve `studio.py`.
+
 ## Verilerin nerede?
 
-Ayarlar, konuşmalar ve anahtarlar kod klasörüne girmez; ev klasöründeki `.ai-studio-public` içinde durur. Başka bir yer seçmek için `AI_STUDIO_HOME` ortam değişkenini ayarla. Yalnızca konuşma kayıtlarını ve proje klasörlerini ayırmak için `AI_STUDIO_RECORDS` kullanılır. Ayrıntılar: [SECURITY.md](SECURITY.md).
+Ayarlar, konuşmalar ve anahtarlar kod klasörüne girmez; ev klasöründeki `.ai-studio-public` içinde durur. Başka bir yer seçmek için `AI_STUDIO_HOME` ortam değişkenini ayarla. Yalnızca konuşma kayıtlarını ve proje klasörlerini ayırmak için `AI_STUDIO_RECORDS` kullanılır. Ayrıntılar: [SECURITY.md](docs/SECURITY.md).
 
 ## Testler
 
 ```bash
-python test_public_clean.py -v
-python test_runtime_and_providers.py -v
+python tests/test_public_clean.py -v
+python tests/test_runtime_and_providers.py -v
 ```
 
 Aynı testler GitHub Actions üzerinde Windows, macOS ve Ubuntu'da çalışır.
 
-Masaüstü paketini kendin derlemek için: `pip install -r requirements-app.txt` ve `python build_app.py`. Paket `dist` klasörüne yazılır.
+Masaüstü paketini kendin derlemek için: `pip install -r tools/requirements-app.txt` ve `python tools/build_app.py`. Paket `dist` klasörüne yazılır.
 
 ## Lisans
 

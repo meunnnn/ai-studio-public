@@ -3,10 +3,12 @@ Dosyaları ve Git geçmişinin tamamını tarar. Bulguda sözcüğün kendisini 
 from __future__ import annotations
 import contextlib, getpass, hashlib, json, os, re, subprocess, sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(1, str(ROOT / 'src'))
 import platform_runtime
 
-ROOT = Path(__file__).resolve().parent
-
+MANIFEST = 'tools/export_manifest.json'
 ALLOWLIST = {
     '.gitattributes',
     '.github/workflows/app.yml',
@@ -14,45 +16,46 @@ ALLOWLIST = {
     '.gitignore',
     'Baslat.cmd',
     'Baslat.command',
-    'CONTRIBUTING.md',
     'LICENSE',
     'README.md',
-    'SECURITY.md',
-    'SURUMLER.md',
-    'app.css',
-    'app.js',
-    'autopilot.py',
-    'board.py',
-    'build_app.py',
-    'config.py',
-    'checks.py',
-    'crew.py',
-    'drift.py',
-    'desktop.py',
-    'doctor.py',
-    'export_manifest.json',
-    'export_public.py',
-    'guard.py',
-    'hub.py',
-    'ideas.py',
-    'jobs.py',
-    'kit.py',
-    'ledger.py',
-    'panel.html',
-    'platform_runtime.py',
-    'project.py',
-    'providers.py',
-    'recall.py',
-    'requirements-app.txt',
-    'review.py',
-    'rounds.py',
-    'sense.py',
-    'shots.py',
-    'speech.py',
+    'docs/CONTRIBUTING.md',
+    'docs/SECURITY.md',
+    'docs/SURUMLER.md',
+    'src/autopilot.py',
+    'src/board.py',
+    'src/checks.py',
+    'src/config.py',
+    'src/crew.py',
+    'src/desktop.py',
+    'src/doctor.py',
+    'src/drift.py',
+    'src/guard.py',
+    'src/hub.py',
+    'src/ideas.py',
+    'src/jobs.py',
+    'src/kit.py',
+    'src/ledger.py',
+    'src/platform_runtime.py',
+    'src/project.py',
+    'src/providers.py',
+    'src/recall.py',
+    'src/review.py',
+    'src/rounds.py',
+    'src/sense.py',
+    'src/shots.py',
+    'src/speech.py',
+    'src/studio.py',
+    'src/updates.py',
     'studio.py',
-    'updates.py',
-    'test_public_clean.py',
-    'test_runtime_and_providers.py',
+    'tests/test_public_clean.py',
+    'tests/test_runtime_and_providers.py',
+    'tools/build_app.py',
+    'tools/export_manifest.json',
+    'tools/export_public.py',
+    'tools/requirements-app.txt',
+    'web/app.css',
+    'web/app.js',
+    'web/panel.html',
 }
 
 SECRET_PATTERNS = [
@@ -169,7 +172,7 @@ def scan_directory(root: Path = ROOT) -> list[str]:
                 issues.append(f'{rel}: ikili (binary) veya UTF-8 olmayan dosya public depoya giremez')
                 continue
             issues += [f'{rel}:{idx}: {label}' for idx, label in scan_text(text, words)]
-    issues += [f'{m}: izin listesindeki zorunlu dosya eksik' for m in sorted(ALLOWLIST - seen - {'export_manifest.json'})]
+    issues += [f'{m}: izin listesindeki zorunlu dosya eksik' for m in sorted(ALLOWLIST - seen - {MANIFEST})]
     if (root / '.git').exists():
         try:
             issues += scan_history(root, words)
@@ -184,7 +187,7 @@ def write_manifest(root: Path = ROOT) -> Path:
     if issues:
         raise ValueError('Sızıntı veya izin listesi hatası:\n' + '\n'.join(issues))
     files_meta = {}
-    for rel_path in sorted(ALLOWLIST - {'export_manifest.json'}):
+    for rel_path in sorted(ALLOWLIST - {MANIFEST}):
         p = root / rel_path
         raw = p.read_bytes()
         files_meta[rel_path] = {
@@ -197,7 +200,7 @@ def write_manifest(root: Path = ROOT) -> Path:
         'file_count': len(files_meta),
         'files': files_meta,
     }
-    out = root / 'export_manifest.json'
+    out = root / MANIFEST
     platform_runtime.atomic_write(out, (json.dumps(manifest, indent=2, ensure_ascii=False) + '\n').encode('utf8'))
     return out
 
@@ -205,7 +208,7 @@ def write_manifest(root: Path = ROOT) -> Path:
 if __name__ == '__main__':
     if '--manifest' in sys.argv[1:]:
         target = write_manifest()
-        print(f'Manifest güncellendi: {target.name}')
+        print('Manifest güncellendi:', target.relative_to(ROOT).as_posix())
     else:
         found = scan_directory()
         if found:

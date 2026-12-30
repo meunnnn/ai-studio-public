@@ -4,8 +4,8 @@ import contextlib, http.client, http.server, json, os, socket, subprocess, sys, 
 from pathlib import Path
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'src'))
 
 
 os.environ['AI_STUDIO_RELEASES'] = 'off'  # Testler GitHub'a bağlanmaz
@@ -980,7 +980,7 @@ class HardeningTests(unittest.TestCase):
             self.assertFalse(config.testing())
             os.environ['AI_STUDIO_TEST'] = '1'
             self.assertTrue(config.testing())
-        here = Path(__file__).parent
+        here = ROOT / 'web'
         self.assertEqual((here / 'panel.html').read_bytes().count(b'<body>'), 1)
         self.assertIn('body:not(.test) #menubar', (here / 'app.css').read_text('utf8'))
 

@@ -211,7 +211,7 @@ def checked_code_path(text: str) -> str:
     if not path.is_absolute() or not path.is_dir():
         raise ValueError('Kod klasörü bulunamadı. Tam yolunu yaz')
     path = path.resolve()
-    own = (Path(__file__).resolve().parent, platform_runtime.data_home().resolve(), records_home().resolve())
+    own = (platform_runtime.code_home(), platform_runtime.data_home().resolve(), records_home().resolve())
     if Path.home().resolve().is_relative_to(path) or any(path.is_relative_to(x) or x.is_relative_to(path) for x in own):
         raise ValueError('Yalnızca projenin kendi kod klasörünü seç')
     return str(path)

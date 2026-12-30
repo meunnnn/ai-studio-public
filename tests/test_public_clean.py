@@ -1,9 +1,10 @@
 """Public sürüm gizlilik, izin listesi (allowlist) ve SHA-256 manifest bütünlük testleri."""
-import json, subprocess, tempfile, unittest
+import json, subprocess, sys, tempfile, unittest
 from pathlib import Path
-import export_public
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'src')]
+import export_public
 
 
 class PublicCleanTests(unittest.TestCase):
@@ -12,10 +13,10 @@ class PublicCleanTests(unittest.TestCase):
         self.assertEqual(issues, [], 'Gizlilik veya izin listesi ihlali bulundu:\n' + '\n'.join(issues))
 
     def test_manifest_matches_all_files(self):
-        manifest_path = ROOT / 'export_manifest.json'
+        manifest_path = ROOT / export_public.MANIFEST
         self.assertTrue(manifest_path.is_file(), 'export_manifest.json eksik')
         data = json.loads(manifest_path.read_text('utf8'))
-        expected_files = sorted(export_public.ALLOWLIST - {'export_manifest.json'})
+        expected_files = sorted(export_public.ALLOWLIST - {export_public.MANIFEST})
         self.assertEqual(sorted(data['files'].keys()), expected_files)
         import hashlib
         for rel, meta in data['files'].items():

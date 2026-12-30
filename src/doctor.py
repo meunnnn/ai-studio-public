@@ -53,7 +53,7 @@ def run_diagnostics(repo_root: Path | None = None, port: int = 8765) -> dict:
         'system': platform_runtime.SYSTEM_NAME,
         'python_version': f'{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}',
         'python_supported': py_ok,
-        'repo_dir': str(repo_root or Path(__file__).resolve().parent),
+        'repo_dir': str(repo_root or platform_runtime.code_home()),
         'data_home': str(platform_runtime.data_home()),
         'ambient_api_env_vars': platform_runtime.has_ambient_api_env(),
         'clean_env_protection': True,

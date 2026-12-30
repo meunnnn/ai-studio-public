@@ -328,7 +328,7 @@ def sweep() -> None:
 def notes(version: str, text: str | None = None) -> str:
     """SURUMLER.md içindeki bölüm. Başlıkta 'zorunlu' yazıyorsa not, zorunlu güncelleme işaretiyle başlar."""
     if text is None:
-        text = (Path(__file__).resolve().parent / 'SURUMLER.md').read_text('utf8')
+        text = (platform_runtime.code_home() / 'docs/SURUMLER.md').read_text('utf8')
     for part in re.split(r'^## ', text, flags=re.M)[1:]:
         head, _, body = part.partition('\n')
         if number(head.split()[0]) == number(version):

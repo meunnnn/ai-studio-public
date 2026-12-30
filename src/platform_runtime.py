@@ -10,6 +10,11 @@ IS_MAC = sys.platform == 'darwin'
 SYSTEM_NAME = 'Windows' if IS_WIN else ('macOS' if IS_MAC else platform.system() or 'Linux')
 
 
+def code_home() -> Path:
+    """Projenin ana klasörü (web/, docs/ ve README'nin yanı); indirilen uygulamada paketin açıldığı yer."""
+    return Path(getattr(sys, '_MEIPASS', '') or Path(__file__).resolve().parent.parent)
+
+
 def data_home() -> Path:
     """Kullanıcı verisi ve yerel anahtarların tutulduğu yalıtılmış klasör.
     Kod deposunun ve varsa özel geliştirme kurulumunun (~/.ai-studio) dışındadır."""

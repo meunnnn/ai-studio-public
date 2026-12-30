@@ -1,15 +1,16 @@
 """Masaüstü paketini derler: Windows'ta tek .exe, macOS'ta .app içeren .dmg.
-Kullanım: pip install -r requirements-app.txt && python build_app.py
+Kullanım: pip install -r tools/requirements-app.txt && python tools/build_app.py
 Çıktı `dist` klasörüne yazılır, açılarak denenir ve içinde kişisel bilgi aranır."""
 from __future__ import annotations
 import importlib.metadata, json, os, platform, plistlib, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(1, str(ROOT / 'src'))
 import export_public, platform_runtime
 from updates import VERSION
 
-ROOT = Path(__file__).resolve().parent
 DIST = ROOT / 'dist'
-PANEL_FILES = ('panel.html', 'app.css', 'app.js', 'LICENSE')
+PANEL_FILES = ('web/panel.html', 'web/app.css', 'web/app.js', 'LICENSE')
 MODULES = ('autopilot', 'board', 'config', 'crew', 'doctor', 'guard', 'hub', 'ideas', 'jobs', 'kit', 'ledger', 'platform_runtime',
            'project', 'providers', 'recall', 'review', 'rounds', 'checks', 'drift', 'sense', 'shots', 'speech', 'studio', 'updates')
 
@@ -53,12 +54,12 @@ def build() -> Path:
         cmd = [
             sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--log-level', 'WARN', '--windowed',
             '--name', 'AI Studio', '--icon', str(work / 'simge.png'), '--distpath', str(DIST), '--workpath', str(work / 'is'),
-            '--specpath', tmp, '--paths', str(ROOT),
-            *(x for f in PANEL_FILES for x in ('--add-data', f'{ROOT / f}{os.pathsep}.')),
+            '--specpath', tmp, '--paths', str(ROOT / 'src'),
+            *(x for f in PANEL_FILES for x in ('--add-data', f'{ROOT / f}{os.pathsep}{Path(f).parent}')),
             '--add-data', f"{work / 'UCUNCU-TARAF.txt'}{os.pathsep}.",
             *(x for m in MODULES for x in ('--hidden-import', m)),
             *(['--onefile'] if platform_runtime.IS_WIN else ['--osx-bundle-identifier', 'io.github.aistudio.public']),
-            str(ROOT / 'desktop.py'),
+            str(ROOT / 'src/desktop.py'),
         ]
         subprocess.run(cmd, check=True, cwd=tmp)
         if platform_runtime.IS_WIN:
