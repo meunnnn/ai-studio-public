@@ -72,7 +72,7 @@ const projects=()=>data?.projects||[];
 const activeAgents=()=>data?.setup?.activeAgents||[];
 
 const S={project:keep.get('project',''),view:'sohbet',thread:'',mode:keep.get('mode',0),people:{},force:{},file:'',newFile:'',source:-1,share:true,sending:false,open:new Set(),pick:'',seen:{},tab:'akis',edit:0};
-const habit=()=>{S.mode=keep.get('mode',0);S.people={Codex:true,Claude:true,Gemini:true,...keep.get('people')}};habit();
+const habit=()=>{S.mode=keep.get('mode',0);S.auto=keep.get('auto',true);S.people={Codex:true,Claude:true,Gemini:true,...keep.get('people')}};habit();
 const drafts=keep.get('drafts',{}),attached={};
 const atts=()=>{if(!S.project)return [];if(!attached[S.project])attached[S.project]=[];return attached[S.project]};
 
@@ -275,13 +275,14 @@ function route(){
  else if(id&&jobs.has(id)){const j=jobs.get(id);setProject(j.project);S.view='sohbet';enter(j.thread)}
  else if(s==='kararlar'){S.view='isler';S.tab='defter'}
  else if(s==='oneriler'){S.view='isler';S.tab='fikir'}
+ else if(s==='roller'){S.view='isler';S.tab='roller'}
  else if(['isler','onaylar','gunluk'].includes(s)){S.view=s;if(s==='isler')S.tab='akis'}
  else{S.view='sohbet';if((s==='yeni'||!s)&&S.thread)enter('')}
  draw();if(S.view==='sohbet')$('scroll').scrollTop=$('scroll').scrollHeight;else if(was!==S.view+S.tab)$('v-'+S.view).scrollTop=0}
 addEventListener('hashchange',()=>data&&route());
 const openThread=t=>{const j=ofThread(t).at(-1);if(j)go('#job='+j.id)};
 function enter(t){
- if(S.thread===t&&t)return;S.thread=t;S.force={};S.share=true;S.code=true;hintText('');
+ if(S.thread===t&&t)return;S.thread=t;S.force={};S.auto=false;S.share=true;S.code=true;hintText('');
  if(!t)habit();const j=ofThread(t).findLast(j=>j.mode!=='Not');if(!j)return;
  S.mode=Math.max(0,MODES.findIndex(m=>m[0]===j.mode));if(S.mode===4)S.mode=3;if(!['Autopilot','Hedef'].includes(j.mode))for(const n of AGENTS)S.people[n]=j.people.includes(n);
  setSource(-1);S.file=''}
@@ -642,12 +643,13 @@ const codeOf=()=>!S.file&&S.code!==false&&data.code?.[S.project]?.name||'';
 const locked=()=>!!S.thread&&ofThread(S.thread).some(j=>j.start.share===false);
 const chosen=()=>activeAgents().filter(n=>S.people[n]&&(!blocked(n)||S.force[n]));
 const canReply=()=>ofThread(S.thread).some(j=>j.mode!=='Not'&&(j.end||data.idle.includes(j.id)));
+const byRole=()=>S.mode===0&&S.auto&&!!rolesOf(S.project);
 function drawComposer(){
- const enabled=activeAgents(),auto=S.mode>2,busy=blocking(S.thread),who=chosen(),pend=atts().some(a=>a.state!=='hazır');
+ const enabled=activeAgents(),auto=S.mode>2,able=S.mode===0&&!!rolesOf(S.project),role=byRole(),busy=blocking(S.thread),who=role?[]:chosen(),pend=atts().some(a=>a.state!=='hazır');
  if(changed('mode',S.mode))put('modeButton',MODES[S.mode][0],ic('down',14));
- if(changed('people',JSON.stringify([S.mode,who,enabled,AGENTS.map(blocked)])))put('people',
+ if(changed('people',JSON.stringify([S.mode,who,enabled,able,role,AGENTS.map(blocked)])))put('people',
   auto?h('span',{class:'mut small',text:S.mode===4?'Önce plan hazırlanır, onayınla başlar':'Bağlı ekip ('+enabled.join(', ')+')'+(enabled.some(blocked)?', '+enabled.filter(blocked).join(' ve ')+' hariç':'')})
-  :enabled.map(n=>h('button',{type:'button',class:'pill who',c:n,'aria-pressed':String(who.includes(n)),title:blocked(n)?n+' şu an iş alamıyor. Seçersen işini boştaki ajan devralır.':null,onclick:()=>{const on=who.includes(n);S.people[n]=!on;S.force[n]=!on;keep.set('people',{...S.people});draw()}},h('span',{class:'dot'}),n))
+  :[able&&h('button',{type:'button',class:'pill who',c:'Studio','aria-pressed':String(role),title:'İşi, Ekip ve roller ekranında o alanın anası olan ajan alır.',onclick:()=>{S.auto=!role;keep.set('auto',S.auto);draw()}},h('span',{class:'dot'}),'Role göre'),...enabled.map(n=>h('button',{type:'button',class:'pill who',c:n,'aria-pressed':String(who.includes(n)),title:blocked(n)?n+' şu an iş alamıyor. Seçersen işini boştaki ajan devralır.':null,onclick:()=>{if(role){S.auto=false;keep.set('auto',false);for(const a of AGENTS)S.people[a]=S.force[a]=a===n}else{const on=who.includes(n);S.people[n]=!on;S.force[n]=!on}keep.set('people',{...S.people});draw()}},h('span',{class:'dot'}),n))]
  );
  const src=data.events[S.source],priv=locked()||!S.share,code=codeOf();
  if(changed('chips',JSON.stringify([S.file,S.source,priv,locked(),code])))put('chips',
@@ -656,7 +658,7 @@ function drawComposer(){
   S.file&&h('span',{class:'chip'},ic('file',15),S.file==='+'?h('input',{type:'text',id:'newFile',value:S.newFile,placeholder:'örnek: fikirler.md','aria-label':'Yeni dosyanın adı',oninput:e=>S.newFile=e.target.value}):h('span',{text:S.file+' düzenlenecek'}),button(ic('x',14),()=>{S.file='';draw()},'icon',{'aria-label':'Dosyayı kaldır'})),
   priv&&h('span',{class:'chip'},ic('lock',15),h('span',{text:locked()?'Özel konuşma':'Bu konuşma özel olacak'}),!locked()&&button(ic('x',14),()=>{S.share=true;draw()},'icon',{'aria-label':'Ekiple paylaş'})));
  const need=S.mode===1||S.mode===2||S.mode===3?2:1,stop=!!busy;
- const enough=S.mode===3?enabled.length>=2:S.mode===4?enabled.length>=1:who.length>=need;
+ const enough=S.mode===3?enabled.length>=2:S.mode===4||role?enabled.length>=1:who.length>=need;
  if(changed('send',stop)){put('send',ic(stop?'stop':'up'));$('send').setAttribute('aria-label',stop?'Süren işi durdur':'Gönder')}
  if(changed('mic',!!voice))put('mic',ic(voice?'stop':'mic'));$('mic').setAttribute('aria-pressed',String(!!voice));
  if($('kitBox')&&changed('kit',JSON.stringify(data.kit)))put('kitBody',kitBody());
@@ -668,7 +670,7 @@ function hintText(t,bad){clearTimeout(hintTimer);hinted=!!t;$('hint').textConten
 function setSource(i){S.source=i;if(jobs.get(data.events[i]?.job)?.start.share===false)S.share=false;draw()}
 function grow(){const d=$('draft');d.style.height='auto';d.style.height=Math.max(32,d.scrollHeight)+'px'}
 function saveDraft(){if(S.project){drafts[S.project]=$('draft').value;keep.set('drafts',drafts)}}
-const unsaved=()=>!!$('draft').value.trim()||!!$('newRule')?.value.trim()||S.edit>0||Object.values(attached).some(l=>l.length)||!!voice;
+const unsaved=()=>!!team?.dirty||!!$('draft').value.trim()||!!$('newRule')?.value.trim()||S.edit>0||Object.values(attached).some(l=>l.length)||!!voice;
 async function files(){if(!S.project)return null;try{const r=await fetch('/files?project='+encodeURIComponent(S.project)),list=await r.json();return r.ok&&Array.isArray(list)?list:null}catch{return null}}
 
 async function send(isNote){
@@ -676,7 +678,7 @@ async function send(isNote){
  if(!S.project){go('#kurulum');return toast('Önce bir proje oluştur.')}
  const project=S.project,list=atts(),sent=[...list];if(blocking(S.thread)&&!isNote)return;
  if(!isNote&&sent.some(a=>a.state!=='hazır'))return hintText('Dosyaların hazırlanmasını bekle.',true);
- const x=isNote?{project,text}:{project,text,mode:MODES[S.mode][0],people:chosen(),thread:canReply()?S.thread:'',share:S.share&&!locked(),code:S.code!==false};
+ const x=isNote?{project,text}:{project,text,mode:MODES[S.mode][0],people:byRole()?[]:chosen(),auto:byRole(),thread:canReply()?S.thread:'',share:S.share&&!locked(),code:S.code!==false};
  if(!isNote){
   if(S.source>=0)x.source=S.source;
   if(S.file&&(S.mode===0||S.mode===3)){x.file=S.file==='+'?S.newFile.trim():S.file;if(!x.file)return hintText('Yeni dosyanın adını yaz.',true)}
@@ -795,10 +797,10 @@ $('mic').onclick=async()=>{if(voice)return stopVoice();if(starting)return;starti
 const seg=(text,hash,on,n)=>h('button',{type:'button',class:'step',onclick:()=>go(hash),'aria-pressed':String(on)},text,n>0&&h('span',{class:'mut',text:n}));
 function jobsFrame(){
  const n=book().items.filter(x=>alive(x)&&x.type!=='karar').length,f=openIdeas().length;
- if(changed('jobsFrame',S.tab)){last.board=last.ledger=last.jobsHead=last.ideas='';put('v-isler',h('div',{id:'jobsHead',class:'rowed'}),h('div',{id:'jobsBody'}));
+ if(changed('jobsFrame',S.tab)){last.board=last.ledger=last.jobsHead=last.ideas=last.roles='';put('v-isler',h('div',{id:'jobsHead',class:'rowed'}),h('div',{id:'jobsBody'}));
   if(S.tab==='defter')put('jobsBody',h('form',{class:'rowed add',onsubmit:async e=>{e.preventDefault();const f=$('newRule'),t=f.value.trim();if(!t||f.disabled||!S.project)return;f.disabled=true;const id=await act('ledger',{project:S.project,action:'karar',text:t});f.disabled=false;if(id){f.value='';toast('Karar deftere yazıldı. Üç ajan da sıradaki işinde görecek.')}f.focus()}},
    h('input',{type:'text',id:'newRule',maxlength:400,autocomplete:'off',placeholder:'Ekibin uyacağı bir karar yaz','aria-label':'Yeni karar'}),h('button',{type:'submit',class:'btn main',text:'Karar ekle'})),h('div',{id:'ledgerList'}))}
- if(changed('jobsHead',S.tab+n+'.'+f))put('jobsHead',h('h1',{text:'İşler'}),h('div',{class:'steps grow',role:'group','aria-label':'Görünüm'},seg('Akış','#isler',S.tab==='akis'),seg('Kararlar ve bulgular','#kararlar',S.tab==='defter',n),seg('Öneriler','#oneriler',S.tab==='fikir',f)),h('button',{type:'button',class:'btn main',onclick:()=>newTalk()},ic('plus'),'Yeni iş'))}
+ if(changed('jobsHead',S.tab+n+'.'+f))put('jobsHead',h('h1',{text:'İşler'}),h('div',{class:'steps grow',role:'group','aria-label':'Görünüm'},seg('Akış','#isler',S.tab==='akis'),seg('Kararlar ve bulgular','#kararlar',S.tab==='defter',n),seg('Öneriler','#oneriler',S.tab==='fikir',f),seg('Ekip ve roller','#roller',S.tab==='roller')),h('button',{type:'button',class:'btn main',onclick:()=>newTalk()},ic('plus'),'Yeni iş'))}
 /* Bir kaydı hangi ajanların istemi taşıdı */
 function knows(x){
  const yes=AGENTS.filter(n=>x.seen[n]),no=AGENTS.filter(n=>!x.seen[n]),join=l=>l.length>1?l.slice(0,-1).join(', ')+' ve '+l.at(-1):l[0];
@@ -921,7 +923,7 @@ function askText(title,value,label,fn,extra){const f=h('input',{type:'text',maxl
 const nameTalk=t=>askText('Konuşmanın adı',t.name,'Yeni ad',name=>pano('ad',{thread:t.id,name}));
 const groupTalk=t=>askText('Grup',t.group||'','Grup adı',group=>pano('grup',{thread:t.id,group}),done=>{const names=[...new Set([...jobs.values()].filter(j=>j.project===S.project).map(j=>meta(j.thread).group).filter(Boolean))];return h('div',{class:'rowed',style:'margin-top:14px'},names.filter(g=>g!==t.group).map(g=>button(g,()=>done(g),'btn')),t.group&&button('Gruptan çıkar',()=>done(''),'quiet'),!names.length&&h('span',{class:'mut small',text:'Bir ad yaz, konuşma o grubun altında görünür.'}))});
 function drawBoard(){
- jobsFrame();if(S.tab==='defter')return drawLedger();if(S.tab==='fikir')return drawIdeas();
+ jobsFrame();if(S.tab==='defter')return drawLedger();if(S.tab==='fikir')return drawIdeas();if(S.tab==='roller')return drawRoles();
  const protests=book().items.filter(x=>x.type==='itiraz'&&x.state==='açık'),threads=[...new Set([...jobs.values()].filter(j=>j.project===S.project).map(j=>j.thread))].filter(isTask).sort((a,b)=>new Date(ofThread(b).at(-1).ev.at(-1).at)-new Date(ofThread(a).at(-1).ev.at(-1).at));
  const live=threads.filter(t=>!meta(t).closed),gone=threads.filter(t=>meta(t).closed),lanes={wait:[],run:[],you:[],done:[]};for(const t of live)lanes[stage(t)[0]].push(t);
  const todos=mineOnly(board().todos).filter(x=>x.state==='bekliyor'&&!x.plan),plans=waitingPlans(),out=outside(),more=S.open.has('biten'),old=S.open.has('kapanan');
@@ -947,6 +949,48 @@ function drawIdeas(){
  put('jobsBody',h('div',{class:'rowed ideahead',style:'flex-wrap:wrap'},h('p',{class:'mut grow',role:'status',text:!able?'Öneri için önce projeye kod klasörü bağla.':busy?'Kod okunuyor. Birkaç dakika sürebilir, başka işler bundan etkilenmez.':(tour?'Son araştırma '+stamp(tour.at)+' · '+tour.text+'. ':'')+'Bağlı ajanlardan biri kodu okuyup geliştirme önerir. Hiçbir dosyayı değiştirmez.'}),able&&h('label',{class:'rowed small mut'},h('input',{type:'checkbox',class:'tick',checked:!!data.setup.autoIdeas,onchange:e=>act('settings',{auto_ideas:e.target.checked})}),'Boştayken günde bir kez kendiliğinden baksın'),able&&button(busy?'Araştırılıyor…':'Şimdi araştır',()=>act('ideas',{project:S.project}),'btn',{disabled:any})),
   list.length?h('div',{class:'board two'},list.map(card)):h('div',{class:'none',text:busy?'Öneriler hazırlanınca burada görünecek.':'Bekleyen öneri yok.'}),
   later.length>0&&h('div',{class:'lane past'},h('div',{},button((more?'Ertelenenleri gizle':'Ertelenenler')+' · '+later.length,()=>toggle('sonraki'))),more&&h('div',{class:'board two'},later.map(card))))}
+
+/* ---- ekip ve roller ---- */
+const rolesOf=p=>board().roles?.[p];
+let team=null; // kaydedilmemiş rol düzeni
+function teamOf(){
+ const had=rolesOf(S.project),stamp_=JSON.stringify(had||0);
+ if(team?.project!==S.project||!team.dirty&&team.from!==stamp_)team={project:S.project,from:stamp_,dirty:false,said:'',agent:team?.agent||'',areas:structuredClone(had?.areas||data.roles.areas),levels:structuredClone(had?.levels||data.roles.suggest)};
+ if(!activeAgents().includes(team.agent))team.agent=activeAgents()[0]||'';
+ return team}
+const levelOf=(a,n)=>team.levels[a]?.[n]||0,mainOf=a=>Object.keys(team.levels[a]||{}).find(n=>levelOf(a,n)===3)||'';
+function setLevel(a,n,v){
+ const was=mainOf(a);team.said='';team.levels[a]={...team.levels[a],[n]:v};
+ if(v===3&&was&&was!==n){team.levels[a][was]=2;team.said=team.areas.find(x=>x.id===a).name+' alanında '+was+' desteğe geçti.'}
+ team.dirty=true;draw()}
+function drawRoles(){
+ const T=teamOf(),on=activeAgents(),names=data.roles.levels,saved=!!rolesOf(S.project),others=projects().filter(p=>p!==S.project&&rolesOf(p));
+ if(!changed('roles',JSON.stringify([S.project,T,on,saved,others])))return;
+ const kept=document.activeElement?.id;
+ if(!S.project||!on.length)return put('jobsBody',h('p',{class:'mut',text:'Önce en az bir LLM bağla ve proje oluştur.'}),button('LLM Bağla',()=>go('#kurulum'),'btn main'));
+ const fresh=on.filter(n=>!T.areas.some(a=>levelOf(a.id,n))),n=T.agent;
+ const note=a=>{const m=mainOf(a.id);return !m?(a.id==='lead'?'Ana yok':'Ana yok, iş tech lead\'e gider'):!on.includes(m)?m+' bağlı değil, işi '+(on.filter(x=>levelOf(a.id,x)).sort((x,y)=>levelOf(a.id,x)-levelOf(a.id,y))[0]||'tech lead')+' alır':''};
+ const row=a=>{const v=levelOf(a.id,n),m=mainOf(a.id),show=h('span',{class:'level',text:names[v]});
+  return h('div',{class:'role'},h('input',{type:'range',id:'rol-'+a.id,min:0,max:3,step:1,value:v,'aria-label':a.name,'aria-valuetext':names[v],oninput:e=>{show.textContent=names[e.target.value]},onchange:e=>setLevel(a.id,n,+e.target.value)}),
+   h('span',{class:'grow'},h('b',{text:a.name}),h('small',{text:m&&m!==n?'Ana: '+m:note(a)})),show,
+   !data.roles.areas.some(x=>x.id===a.id)?button(ic('x',14),()=>{T.areas=T.areas.filter(x=>x.id!==a.id);delete T.levels[a.id];T.dirty=true;draw()},'icon',{'aria-label':a.name+' alanını sil'}):h('span',{class:'gap'}))};
+ const adds=e=>{e.preventDefault();const t=$('newArea').value.trim();if(!t)return;if(T.areas.some(a=>low(a.name)===low(t)))return toast('Bu alan zaten var.');
+  if(T.areas.length>=24)return toast('En çok 24 alan olabilir.');const id='ozel-'+Date.now().toString(36);T.areas.push({id,name:t});T.levels[id]={};T.dirty=true;draw();$('rol-'+id)?.focus()};
+ put('jobsBody',h('p',{class:'mut',text:saved?'Bu projede işler bu düzene göre dağıtılır. Bir işte ajanı kendin seçersen o iş için senin seçimin geçerli olur.':'Aşağıdaki düzen bir öneridir. Kaydedene kadar hiçbir şey değişmez.'}),
+  saved&&fresh.length>0&&h('div',{class:'panel'},h('b',{text:fresh.join(' ve ')+' için henüz rol yok'}),h('span',{class:'mut',text:'Sekmesinden kendin ayarlayabilir ya da önerilen dağılımı yükleyebilirsin.'})),
+  h('div',{class:'team'},
+   h('section',{class:'panel','aria-label':'Ajanın rolleri'},h('div',{class:'steps',role:'group','aria-label':'Ajan'},on.map(x=>h('button',{type:'button',class:'step',id:'ajan-'+x,'aria-pressed':String(x===n),onclick:()=>{T.agent=x;T.said='';draw()}},dot(x),x)),button(ic('plus',16),()=>go('#kurulum'),'step',{'aria-label':'LLM ekle',title:'LLM ekle'})),
+    h('div',{class:'roles'},T.areas.map(row)),h('p',{class:'mut small',role:'status',text:T.said}),
+    h('form',{class:'rowed',onsubmit:adds},h('input',{type:'text',class:'grow',id:'newArea',maxlength:40,autocomplete:'off',placeholder:'Kendi alanını ekle, örnek: Web sitesi','aria-label':'Yeni alan'}),h('button',{type:'submit',class:'btn',text:'Ekle'}))),
+   h('section',{class:'panel','aria-label':'Kim neyi yapıyor'},h('h2',{text:'Kim neyi yapıyor?'}),
+    h('div',{class:'scrollx'},h('table',{class:'matrix'},h('thead',{},h('tr',{},h('th',{scope:'col',text:'Alan'}),on.map(x=>h('th',{scope:'col'},dot(x),' '+x)))),
+     h('tbody',{},T.areas.map(a=>h('tr',{},h('th',{scope:'row'},a.name,note(a)&&h('small',{class:'warn',text:note(a)})),on.map(x=>h('td',{class:'l'+levelOf(a.id,x),c:x,text:levelOf(a.id,x)?names[levelOf(a.id,x)]:'–'}))))))),
+    h('p',{class:'mut small',text:'Ana işi yapar. Destek görüş verir ve en son devralır. Yedek, ananın kotası bitince ilk devralandır. Kapalı bu alanda iş almaz.'+(on.length<2?' Tek LLM bağlı olduğu için yazdığını inceleyecek başka ajan yok.':'')}))),
+  h('div',{class:'rowed'},button(saved?'Değişiklikleri kaydet':'Bu düzeni kaydet',async e=>{e.target.disabled=true;if(await pano('roller',{areas:T.areas,levels:T.levels})){T.dirty=false;toast('Roller kaydedildi. Sıradaki işlerden itibaren geçerli.')}last.roles='';draw()},'btn main',{disabled:saved&&!T.dirty}),
+   button('Önerilen dağılımı yükle',()=>{for(const a of data.roles.areas)T.levels[a.id]={...data.roles.suggest[a.id]};T.said='';T.dirty=true;draw()},'btn'),
+   others.length>0&&h('select',{class:'slim','aria-label':'Başka projeden al',onchange:e=>{const from=rolesOf(e.target.value);if(!from)return;T.areas=structuredClone(from.areas);T.levels=structuredClone(from.levels);T.dirty=true;draw()}},h('option',{value:'',text:'Başka projeden al'}),others.map(p=>h('option',{value:p,text:p}))),
+   T.dirty&&button('Vazgeç',()=>{team=null;draw()})));
+ if(kept)$(kept)?.focus()}
 
 /* ---- onaylar ---- */
 const ask=p=>p.pack?'Değişikliği incele':p.file+' dosyasını incele';

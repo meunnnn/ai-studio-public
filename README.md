@@ -134,6 +134,10 @@ Lütfen sırayla şunları yap:
 
 </details>
 
+## Ekip ve roller
+
+**İşler → Ekip ve roller** ekranında her proje için hangi LLM'in hangi alanda **Ana**, **Destek**, **Yedek** veya **Kapalı** olduğunu kaydırıcılarla seçersin. Kaydettikten sonra "Role göre" seçili işler o alanın anasına gider, kotası bitince yedek devralır. Bir işte ajanı kendin seçersen o iş için senin seçimin geçerli olur.
+
 ## Klasörler
 
 | Klasör | İçinde ne var? |

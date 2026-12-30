@@ -103,7 +103,7 @@ def snapshot(since: int) -> dict:
     start = since if 0 <= since <= len(items) else 0
     crewed = crew.view()
     projs = jobs.projects()
-    import ideas, kit, shots, updates
+    import ideas, kit, roles, shots, updates
     setup_info = config.public_view(D)
     kits = kit.view()
     return dict(
@@ -134,6 +134,7 @@ def snapshot(since: int) -> dict:
         digging=list(ideas.busy),
         screens=[p for p in projs if shots.ready(p)],
         board=board.view() if start < len(items) or not since else None,
+        roles=roles.view(),
         update=updates.view(),
         now=time.time(),
         version=max(f.stat().st_mtime for f in (D / 'web').iterdir()),

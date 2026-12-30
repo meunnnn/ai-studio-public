@@ -144,7 +144,7 @@ def well(n: str) -> None:
     rest.pop(n, None)
 
 
-def claim(job, slot, who, heirs, order, alive, skip=(), patient=True, told=lambda info: None, taken=lambda n: False, loose=False):
+def claim(job, slot, who, heirs, order, alive, skip=(), patient=True, told=lambda info: None, taken=lambda n: False, loose=False, ranked=False):
     key = (job, slot)
     seen = None
     gone = 0.0
@@ -163,7 +163,7 @@ def claim(job, slot, who, heirs, order, alive, skip=(), patient=True, told=lambd
             gone = (gone or time.monotonic()) if why else 0.0
             with lock:
                 pool = [who] if not why else [n for n in heirs if n != who and n not in out and not state(n)[0] and not taken(n)]
-                if PAIR.get(who) in pool and why and time.monotonic() - gone < PATIENCE:
+                if not ranked and PAIR.get(who) in pool and why and time.monotonic() - gone < PATIENCE:
                     pool = [PAIR[who]]
                 if not pool and not patient:
                     raise Waiting(who, why, until)

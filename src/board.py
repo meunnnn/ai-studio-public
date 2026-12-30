@@ -1,7 +1,7 @@
 """İşler panosu: konuşma adları, görev kartları ve hedef planları. Tüm durum günlükteki olaylardan türetilir."""
 from studio import *
 import uuid
-import config, crew, ledger
+import config, crew, ledger, roles
 
 TASKS = 8
 TEAM = 'Ekip'
@@ -10,15 +10,18 @@ DONE = ('bitti', 'atlandı', 'kapandı')
 NAMED = re.compile(r'^[\s>*#\-]*BAŞLIK\s*[:：][\s*]*(\S.*?)[\s*]*$')
 
 
-def ask_prompt() -> str:
+def ask_prompt(p: str = '') -> str:
     active = config.active_agents() or ['Ekip']
     sample = active[0]
+    areas = (roles.saved(p) or {}).get('areas')
     return (
         'Bu hedefi sırayla yapılacak görevlere böl. Önce ilgili dosyalara bak, tahmin yürütme.\n'
         'Her görev tek başına onaylanabilecek, çalışır ve denenebilir bir adım olsun. En az 2, en çok 8 görev.\n'
         f"kim: görevi yazacak ajan ({', '.join(active)} veya Ekip).\n"
+        + ('alan: görevin alanı, şunlardan biri: ' + ', '.join(f"{a['id']} ({a['name']})" for a in areas) + '.\n' if areas else '')
+        +
         'Yalnızca geçerli JSON döndür, başka hiçbir şey yazma:\n'
-        f'{{"ad":"hedefin 2-5 kelimelik adı","ozet":"planın mantığı, en çok 60 kelime","gorevler":[{{"ad":"3-6 kelime","is":"ne yapılacak, neyle bitti sayılacak; en çok 90 kelime","kim":"{sample}"}}]}}'
+        f'{{"ad":"hedefin 2-5 kelimelik adı","ozet":"planın mantığı, en çok 60 kelime","gorevler":[{{"ad":"3-6 kelime","is":"ne yapılacak, neyle bitti sayılacak; en çok 90 kelime","kim":"{sample}"' + (',"alan":"' + areas[0]['id'] + '"' if areas else '') + '}]}'
     )
 
 
@@ -50,6 +53,7 @@ def build(items):
     props = {}
     ideas = {}
     tours = {}
+    team = {}
 
     def talk(t):
         return threads.setdefault(t, dict(name='', by='', group='', closed=False, task=False))
@@ -83,7 +87,7 @@ def build(items):
                     x[k] = e[k]
         elif kind == 'görev':
             todos[e['id']] = {
-                **{k: e.get(k, '') for k in ('id', 'project', 'text', 'agent', 'plan', 'idea')},
+                **{k: e.get(k, '') for k in ('id', 'project', 'text', 'agent', 'plan', 'idea', 'area')},
                 'thread': e.get('talk', ''),
                 'title': e['label'],
                 'no': e.get('no', 0),
@@ -102,6 +106,8 @@ def build(items):
             tours[e['project']] = dict(at=e['at'], text=e['body'], count=e.get('count', 0), failed=bool(e.get('failed')))
         elif kind == 'fikir-durum' and e['on'] in ideas:
             ideas[e['on']].update(state=e['state'], until=e.get('until', 0))
+        elif kind == 'roller':
+            team[e['project']] = dict(areas=e['areas'], levels=e['levels'])
         elif kind == 'plan':
             for x in plans.values():
                 if x['thread'] == t and x['state'] == 'öneri':
@@ -144,7 +150,7 @@ def build(items):
     for x in todos.values():
         if x['run'] in runs and x['state'] not in ('atlandı', 'kapandı'):
             x['state'] = state(x['run'])
-    return dict(threads=threads, todos=list(todos.values()), plans=list(plans.values()), ideas=list(ideas.values()), tours=tours)
+    return dict(threads=threads, todos=list(todos.values()), plans=list(plans.values()), ideas=list(ideas.values()), tours=tours, roles=team)
 
 
 def todo(key):
@@ -227,6 +233,7 @@ def start(key):
         free = config.active_agents()
         if not free:
             raise ValueError('Çalışabilecek bağlı LLM yok. LLM Bağla ekranından en az birini etkinleştirin.')
+        area = roles.known(x['project'], x['area']) or roles.guess(x['project'], x['title'] + '\n' + x['text'])
         lead = x['agent'] if x['agent'] in free else ''
         team = len(free) > 1 and (bool(project.source(x['project'])) or x['agent'] == TEAM)
         busy = x['thread'] and any(j['thread'] == x['thread'] and not jobs.idle(j['job']) for j in jobs.active())
@@ -234,11 +241,12 @@ def start(key):
         return jobs.submit(dict(
             project=x['project'],
             mode='Autopilot' if team else 'Görev',
-            people=[lead or free[0]],
+            people=[lead or roles.first(x['project'], area) or free[0]],
             text=x['text'],
             name=x['title'],
             todo=key,
             lead=lead if team else '',
+            area=area,
             goal=shelf(x),
             thread='' if busy else x['thread'],
             share=share,
@@ -252,9 +260,11 @@ def offer(j, who, txt):
             dict(
                 title=line(t['ad'], 80),
                 text=str(t['is']).strip()[:2500],
-                agent=t.get('kim') if t.get('kim') in config.ALL_AGENTS else TEAM,
+                agent=roles.first(j['project'], area) or (t.get('kim') if t.get('kim') in config.ALL_AGENTS else TEAM),
+                **({'area': area} if area else {}),
             )
             for t in d['gorevler']
+            for area in [roles.known(j['project'], t.get('alan')) or roles.guess(j['project'], f"{t['ad']}\n{t['is']}")]
         ][:TASKS]
         if not tasks or not all(t['title'] and t['text'] for t in tasks):
             raise ValueError
@@ -276,7 +286,7 @@ def tick():
             have = {x['no'] for x in ordered(pl['id'])}
             for i, t in enumerate(pl.get('final') or [], 1):
                 if i not in have:
-                    add(pl['project'], t['title'], t['text'], t['agent'], plan=pl['id'], no=i, **hush(not pl['share']))
+                    add(pl['project'], t['title'], t['text'], t['agent'], plan=pl['id'], no=i, area=t.get('area', ''), **hush(not pl['share']))
             left = [x for x in ordered(pl['id']) if x['state'] not in DONE]
             if not left:
                 note('Studio', pl['project'], 'plan-durum', 'Plan bitti', on=pl['id'], state='bitti', talk=pl['thread'], **hush(not pl['share']))
@@ -299,7 +309,7 @@ def approve(x, say):
         jobs.checked(t['text'], 3000)
     say('plan-durum', 'Plan onaylandı', on=pl['id'], state='onaylandı', tasks=tasks, talk=pl['thread'], **hush(not pl['share']))
     for i, t in enumerate(tasks, 1):
-        add(pl['project'], t['title'], t['text'], t['agent'], plan=pl['id'], no=i, **hush(not pl['share']))
+        add(pl['project'], t['title'], t['text'], t['agent'], plan=pl['id'], no=i, area=roles.known(pl['project'], t.get('area')), **hush(not pl['share']))
     return pl['id']
 
 
@@ -350,6 +360,8 @@ def act(x):
             if x['choice'] != 'görev':
                 return y['id']
             return add(p, y['title'], f"{y['title']}\n{y['why']}\nBeklenen fayda: {y['gain']}\nİlgili yer: {y['file']}:{y['line']}", x.get('agent') or TEAM, idea=y['id'])
+        if what == 'roller':
+            return roles.save(p, x.get('areas'), x.get('levels'))
         if what == 'başlat':
             return start(x['id'])
         if what in ('atla', 'kapat'):
@@ -365,7 +377,7 @@ def act(x):
             if y['state'] not in ('kaldı', 'reddedildi'):
                 raise ValueError('İşlem artık geçerli değil')
             say('görev-durum', 'Görev kapandı', on=y['id'], state='kapandı')
-            return start(add(p, y['title'], y['text'], y['agent'], plan=y['plan'], no=y['no'], **hush(not y['share'])))
+            return start(add(p, y['title'], y['text'], y['agent'], plan=y['plan'], no=y['no'], area=y['area'], **hush(not y['share'])))
         if what == 'plan':
             return approve(x, say)
         if what in ('vazgeç', 'durdur', 'sürdür'):

@@ -40,6 +40,7 @@ ALLOWLIST = {
     'src/providers.py',
     'src/recall.py',
     'src/review.py',
+    'src/roles.py',
     'src/rounds.py',
     'src/sense.py',
     'src/shots.py',

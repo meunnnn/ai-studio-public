@@ -772,6 +772,71 @@ class HardeningTests(unittest.TestCase):
         config.switch('auto_ideas', True)
         self.assertTrue(config.load()['auto_ideas'])
 
+    # ---- ekip ve roller ----
+    def test_roles_route_work_and_decide_who_takes_over(self):
+        import board, config, crew, jobs, providers, roles, rounds, studio
+        P = config.add_project('Rol ' + uuid.uuid4().hex[:6])
+        for n in config.ALL_AGENTS:
+            config.update_provider(n, mode='cli', cli_path=self.fake_cli(n.lower()), enabled=True)
+        self.assertEqual((roles.guess(P, 'React ekranı'), roles.brief(P, 'Claude')), ('', ''), 'Kaydedilmemiş rol hiçbir şeyi değiştirmez')
+        self.assertEqual(roles.order(P, 'fe', ['Codex', 'Claude']), ['Codex', 'Claude'])
+        with self.assertRaises(ValueError):
+            jobs.submit(dict(project=P, mode='Görev', people=[], text='React ekranı', auto=True))
+
+        areas = [dict(id=a[0], name=a[1]) for a in roles.AREAS] + [dict(id='ozel-1', name='Web sitesi')]
+        levels = {**roles.suggest(), 'fe': {'Gemini': 3, 'Claude': 2, 'Codex': 1}, 'be': {'Claude': 3, 'Gemini': 1}, 'ozel-1': {'Codex': 3}, 'ux': {'Codex': 1}}
+        send = lambda a=areas, lv=levels: board.act(dict(action='roller', project=P, areas=a, levels=lv))
+        for bad in (dict(lv={**levels, 'fe': {'Gemini': 3, 'Claude': 3}}), dict(lv={**levels, 'fe': {'Grok': 1}}), dict(lv={**levels, 'fe': {'Codex': 9}}),
+                    dict(a=areas[1:]), dict(a=areas + [dict(id='ozel-2', name='web SİTESİ'.replace('İ', 'i'))])):
+            with self.assertRaises(ValueError):
+                send(**bad)
+        self.assertIsNone(roles.saved(P))
+        send()
+
+        for text, area in (('React ekranını düzelt', 'fe'), ('API sunucusuna uç ekle', 'be'), ('Veritabanı şeması', 'db'), ('Web sitesi hazırla', 'ozel-1'), ('Merhaba', 'lead')):
+            self.assertEqual(roles.guess(P, text), area, text)
+        self.assertEqual(roles.order(P, 'fe', config.ALL_AGENTS), ['Gemini', 'Codex', 'Claude'])
+        self.assertEqual(roles.order(P, 'be', config.ALL_AGENTS), ['Claude', 'Gemini'], 'Kapalı ajan sıraya girmez')
+        self.assertEqual(roles.first(P, 'ux'), 'Claude', 'Anası olmayan alan tech lead’e gider')
+        self.assertIn('Gemini (sen) · ana: Front end', roles.brief(P, 'Gemini', 'fe'))
+
+        def run(text, **kw):
+            key = jobs.submit({'project': P, 'mode': 'Görev', 'text': text, 'people': [], 'auto': True, **kw})
+            j = next(j for j in jobs.active() if j['job'] == key)
+            jobs.drive(j)
+            return j, [e for e in studio.rows() if e.get('job') == key]
+        asked, down = [], set()
+
+        def reply(j, who, prompt, *rest):
+            asked.append((who, prompt))
+            if who in down:
+                raise providers.ProviderError('QUOTA', 'quota limit')
+            return 'Tamam', ''
+        with mock.patch.object(jobs, 'request', reply), mock.patch.object(jobs, 'check'), mock.patch.object(rounds, 'read'):
+            j, got = run('React ekranını düzelt')
+            self.assertEqual((j['people'], j['area']), (['Gemini'], 'fe'))
+            self.assertIn('Bu işin alanı: Front end.', asked[-1][1])
+            self.assertTrue(any('Alan: Front end' in e['body'] for e in got if e.get('phase') == 'Kontrol'))
+            self.assertEqual(run('Codex, React ekranını düzelt')[0]['people'], ['Codex'], 'Seslenilen ajan rolü ezer')
+            self.assertEqual(run('React ekranını düzelt', people=['Claude'], auto=False)[0]['people'], ['Claude'], 'Elle seçim rolü ezer')
+            down.add('Claude')
+            asked.clear()
+            out = run('API sunucusuna uç ekle')[1]
+            self.assertEqual([e['who'] for e in out if e.get('phase') == 'Yanıt'], ['Gemini'], 'Kota bitince yedek devralır, kapalı Codex değil')
+            self.assertEqual([a for a, _ in asked], ['Claude', 'Gemini'])
+            down.clear()
+            crew.rest.clear()
+            asked.clear()
+            plan = json.dumps({'dev': 'Codex', 'review': 'Claude', 'qa': 'Claude', 'plan': 'kısa', 'alan': 'be'})
+            with mock.patch.object(jobs, 'request', lambda j, who, prompt, *r: (asked.append((who, prompt)), (plan if '"dev"' in prompt else 'GEÇTİ' if 'GEÇTİ' in prompt else '# taslak', ''))[1]):
+                _, got = run('Uç noktayı yaz', mode='Autopilot', auto=False)
+            self.assertEqual(next(e for e in got if e.get('roles'))['roles'], ['Claude', 'Codex', 'Gemini'], 'Dağıtımı model değil rol ayarı belirler')
+            self.assertEqual(got[-1]['phase'], 'Bitti', got[-1]['body'])
+        plan = dict(ad='x', gorevler=[dict(ad='Ekran yap', **{'is': 'React'}, kim='Codex', alan='fe'), dict(ad='Uç ekle', **{'is': 'API sunucu'}, kim='Codex')])
+        board.offer(dict(job='p1', project=P, thread='p1'), 'Claude', json.dumps(plan))
+        tasks = next(x for x in board.view()['plans'] if x['project'] == P)['tasks']
+        self.assertEqual([(t['agent'], t['area']) for t in tasks], [('Gemini', 'fe'), ('Claude', 'be')])
+
     # ---- kontroller, uyarlama, dosya seçme, panel dışı değişiklik, ekran ----
     LINES = ''.join(f'satir {i}\n' for i in range(1, 21))
 

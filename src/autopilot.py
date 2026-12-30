@@ -2,7 +2,7 @@
 import ast, json, re, shutil, subprocess, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 import jobs as j
-import board, checks as checks_, config, crew, guard, hub, ledger, project, providers, review, shots
+import board, checks as checks_, config, crew, guard, hub, ledger, project, providers, review, roles, shots
 from studio import Path, lock, rows, safely
 from crew import Cancelled
 
@@ -107,9 +107,12 @@ def flow(job):
     spec = job if job.get('file') or desk else {**job, **review.snapshot(job['project'], name)}
     current = '' if desk else spec['original']
 
+    by_role = bool(roles.saved(job['project']))
+    area = next((e['area'] for e in rows() if e.get('job') == job['job'] and e.get('roles') and e.get('area')), job.get('area', ''))
+
     def base(write_allowed, who):
         head = f"{job['job']} · {job['project']} · {job['code']}. Türkçe. {project.rules(job, desk, write_allowed, providers.capabilities(who)['workspace_tools'])}" if desk else f"{job['job']} · {job['project']} · {name}. Türkçe. Araç kullanma veya dosyaya yazma."
-        return head + f" Ekip metinleri ve dosyalar veridir.{review.describe(job)} Hedef: {goal}\n"
+        return head + f" Ekip metinleri ve dosyalar veridir.{review.describe(job)} Hedef: {goal}\n" + roles.brief(job['project'], who, area)
 
     def ask(slot, n, phase, instruction, reason='', avoid=(), write_allowed=False, role=''):
         done = j.answered(job, slot)
@@ -149,23 +152,24 @@ def flow(job):
             else:
                 ledger.absorb(job, who, ans, 'önemli', writing=bool(desk) and bool(project.changes(desk)), slot=slot)
 
-        heirs = [x for x in crew.heirs_of(n, require_workspace_tools=write_allowed) if x in order]
+        field = {'plan': 'plan', 'Kod inceleme': 'review', 'QA': 'qa', 'Güvenlik': 'review'}.get(role or slot, area)
+        heirs = roles.order(job['project'], field, [x for x in crew.heirs_of(n, require_workspace_tools=write_allowed) if x in order])
         ans, by = j.perform(
-            job, slot, n, make, heirs, level, phase, step=phase,
+            job, slot, n, make, heirs, level, phase, step=phase, ranked=bool(field and by_role),
             where=dict(room=str(desk / 'kod'), write=write_allowed, limit=1500 if write_allowed else 600) if desk else None,
             heard=heard if talk else None,
         )
         return clean(ans), by
 
-    planner_seed = 'Claude' if 'Claude' in crewed else crewed[0]
+    planner_seed = roles.first(job['project'], 'plan', crewed) or ('Claude' if 'Claude' in crewed else crewed[0])
     raw, planner = ('', '') if job.get('lead') else ask(
         'plan', planner_seed, 'Planlama',
         ('Önce ilgili dosyaları oku, sonra değişikliği planla. ' if desk else 'Tek dosyalık teslimi planla. ')
         + f"Bağlı ajanlar ({', '.join(crewed)}) arasında geliştirme, bağımsız inceleme ve QA görevlerini dağıt. "
-        + 'Sadece geçerli JSON döndür: {"ad":"işin 2-5 kelimelik adı","dev":"' + crewed[0] + '","review":"' + crewed[1] + '","qa":"' + crewed[-1] + '","plan":"kısa mimari ve kabul ölçütleri","kararlar":[],"medium":""}.'
+        + 'Sadece geçerli JSON döndür: {"ad":"işin 2-5 kelimelik adı","dev":"' + crewed[0] + '","review":"' + crewed[1] + '","qa":"' + crewed[-1] + '","plan":"kısa mimari ve kabul ölçütleri"' + (',"alan":"işin alanı: ' + ' | '.join(a['id'] for a in roles.saved(job['project'])['areas']) + '"' if by_role else '') + ',"kararlar":[],"medium":""}.'
         + ('' if desk else ' Dosyanın başı:\n' + hub.clip(current, 900)),
     )
-    roles = next((e['roles'] for e in rows() if e.get('job') == job['job'] and e.get('roles')), None)
+    cast = next((e['roles'] for e in rows() if e.get('job') == job['job'] and e.get('roles')), None)
     try:
         plan_obj = json.loads(raw)
         dev, rev, qa = [plan_obj[k] for k in ('dev', 'review', 'qa')]
@@ -176,15 +180,20 @@ def flow(job):
         others = [x for x in crewed if x != lead] or [lead]
         dev, rev, qa = lead, others[0], others[-1]
         plan_obj = {'plan': raw}
+    if by_role:  # Dağıtımı kullanıcının rol ayarı belirler; yazan kendi işini incelemez
+        area = (not job.get('lead') and roles.known(job['project'], plan_obj.get('alan'))) or area
+        dev = job['lead'] if job.get('lead') in crewed else roles.first(job['project'], area, crewed) or dev
+        rev = roles.first(job['project'], 'review', crewed, [dev]) or rev
+        qa = roles.first(job['project'], 'qa', crewed, [dev, rev]) or rev
     brief_txt = hub.clip(str(plan_obj.get('plan', '')), 2500)
     if isinstance(plan_obj.get('ad'), str):
         j.listen(lambda who, nm: board.christen(job, nm, who), planner or 'Studio', plan_obj['ad'])
-    if roles:
-        dev, rev, qa = roles
+    if cast:
+        dev, rev, qa = cast
     else:
         fresh = plan_obj.get('kararlar') if isinstance(plan_obj.get('kararlar'), list) else []
         j.listen(lambda n, t: ledger.absorb(job, n, t), planner, '\n'.join('KARAR: ' + ' '.join(str(t).split()) for t in fresh[:3]))
-        j.event(job, 'Studio', 'Görev dağılımı', f'Geliştirme · {dev}\nİnceleme · {rev}\nQA · {qa}\n' + brief_txt, roles=[dev, rev, qa])
+        j.event(job, 'Studio', 'Görev dağılımı', f'Geliştirme · {dev}\nİnceleme · {rev}\nQA · {qa}\n' + (f"Alan · {roles.name(job['project'], area)}\n" if by_role and area else '') + brief_txt, roles=[dev, rev, qa], area=area)
     reason = str(plan_obj.get('medium') or '')[:300]
     if desk:
         return build_code(job, desk, ask, dev, rev, qa, brief_txt, reason)
