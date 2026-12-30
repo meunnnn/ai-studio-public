@@ -539,13 +539,13 @@ def prepare() -> Server:
     journal.parent.mkdir(parents=True, exist_ok=True)
     if not journal.exists():
         record('Studio', 'Kurulum', 'AI Studio yerel sunucusu başlatıldı', f'http://{host}/')
-    import crew, drift, ideas, jobs, ledger, review, rounds, updates
+    import crew, drift, ideas, jobs, sense, ledger, review, rounds, updates
     rounds.restore()
     jobs.initialize()
     for p in jobs.projects():
         review.status(p)
         safely(ledger.publish, p)
-    for task in (jobs.worker, crew.pulse, drift.watch, ideas.watch, updates.worker, updates.sweep):
+    for task in (jobs.worker, crew.pulse, drift.watch, ideas.watch, sense.watch, updates.worker, updates.sweep):
         threading.Thread(target=task, daemon=True).start()
     return server
 
@@ -553,9 +553,10 @@ def prepare() -> Server:
 def finish() -> None:
     """Süren onay yazımı bitsin, sonra günlük kilitliyken alt süreçler kapansın:
     yarım kalan işler hata değil "yarıda kaldı" sayılır ve sonraki açılışta sürdürülebilir."""
-    import rounds, shots
+    import rounds, sense, shots
     lock.acquire(timeout=20)
     rounds.stop_all()
+    safely(sense.close)
     safely(shots.close)  # Panelin açtığı emülatör arkada kalmaz
     with contextlib.suppress(OSError):
         (platform_runtime.data_home() / 'server.json').unlink(missing_ok=True)

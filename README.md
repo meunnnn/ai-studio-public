@@ -9,6 +9,8 @@
 - **Kod değişince iş boşa gitmez:** Bekleyen bir değişiklik, başka bir değişiklik onaylanınca güncel koda uyarlanır. Panel dışında yaptığın değişiklikler de deftere yazılır.
 - **Önce ve sonra ekranı:** React Native projesinde Android emülatörü ve Codex CLI kuruluysa değişikliğin ekrandaki hali onay sayfasında yan yana görünür.
 - **Öneriler:** İşler sayfasındaki **Öneriler** sekmesinde **Şimdi araştır** dersen bağlı ajanlardan biri kodunu okuyup geliştirme önerir; kodda kanıtı bulunmayan öneri gösterilmez. Kendiliğinden günlük araştırma kapalı gelir, çünkü senin kotanı kullanır.
+- **Anlamına göre arama:** Ajanlar ekip hafızasında ararken aynı kelimeler geçmeyen ilgili kayıtları da bulur. İsteğe bağlıdır: Ayarlar menüsünden yaklaşık 370 MB'lık model bir kez indirilir ve yalnızca bilgisayarında çalışır. Windows ve Apple işlemcili Mac'lerde kullanılabilir.
+- **Günlük yedek:** Konuşmalar ve kararlar her gün veri klasöründeki `yedek` klasörüne kaydedilir, son 7 gün saklanır. Geri dönmek için uygulamayı kapatıp zip içindeki dosyaları veri klasörüne koy. API anahtarları yedeğe girmez.
 - **Sesle yazma:** Mikrofon düğmesi sesini bu bilgisayarda yazıya çevirir. İlk kullanımda sorar ve yaklaşık 600 MB'lık modeli bir kez indirir. Mac'te önce Terminal'de `brew install whisper-cpp` gerekir.
 - **Ortak ekip defteri:** Bir modelin aldığı karar (`KARAR:`), bulduğu hata (`BULGU:`) veya itirazı (`İTİRAZ:`) diğer modellerin sonraki istemlerine eklenir.
 

@@ -46,6 +46,7 @@ ALLOWLIST = {
     'requirements-app.txt',
     'review.py',
     'rounds.py',
+    'sense.py',
     'shots.py',
     'speech.py',
     'studio.py',

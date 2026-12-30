@@ -881,6 +881,68 @@ class HardeningTests(unittest.TestCase):
         with mock.patch.object(shots, 'adb', return_value='List\nR58 device\nemulator-5554 offline\n'), mock.patch.object(shots, 'tool', return_value=code / 'a.txt'):
             self.assertEqual(shots.device(), '', 'Gerçek telefona dokunulmaz')
 
+    def fake_vectors(self, texts, limit=0):
+        """Aynı konudaki sözleri yakın gösteren sahte model."""
+        import array, math
+        self.asked += [t for t in texts if t.startswith('search_document')]
+        topics = [('kırmızı', 'renk', 'boya'), ('para', 'fatura', 'ödeme')]
+        out = []
+        for t in texts:
+            v = [1.0 + 5 * any(w in t.casefold() for w in ws) for ws in topics] + [0.0] * 254
+            long = math.hypot(*v)
+            out.append(array.array('f', [x / long for x in v]).tobytes())
+        return out
+
+    def test_meaning_search_finds_other_words_only_in_allowed_records(self):
+        import config, ledger, recall, sense
+        a, b = ('Arama ' + uuid.uuid4().hex[:6] for _ in range(2))
+        config.add_project(a), config.add_project(b)
+        ledger.add(a, 'Claude', 'karar', 'Düğme kırmızı kalacak')
+        ledger.add(a, 'Claude', 'karar', 'Fatura kesildi')
+        ledger.add(b, 'Claude', 'karar', 'Başka projede boya seçildi')
+        self.asked = []
+        with mock.patch.object(sense, 'vectors', self.fake_vectors), mock.patch.object(sense, 'ready', return_value=True):
+            texts = sense.material()
+            while sense.index(texts):
+                pass
+            count = len(self.asked)
+            self.assertFalse(sense.index(texts))
+            self.assertEqual(len(self.asked), count, 'Aynı metin yeniden işlenmez')
+            j = dict(project=a, thread='t', job='olmayan')
+            found = recall.fetch(j, [('ARA', 'hangi renk')])[0]
+            self.assertIn('kırmızı', found)
+            self.assertNotIn('Başka projede', found)
+            self.assertIn('Fatura kesildi', recall.fetch(j, [('ARA', 'ödeme')])[0])
+            self.assertIn('ilgili yer', recall.cut('x ' * 500 + 'ilgili yer' + ' y' * 300, set(), 3), 'Uzun kaydın ilgili bölümü gösterilir')
+            while sense.index({}):
+                pass
+            self.assertEqual(sense.near('renk', {sense.key(t) for t in texts}), [], 'Silinen kaydın vektörü kalmaz')
+        self.assertIn('eşleşen kayıt yok', recall.fetch(j, [('ARA', 'ödeme')])[0], 'Model yoksa kelime araması sürer')
+
+    def test_daily_backup_has_no_keys(self):
+        import sense, studio, zipfile, platform_runtime
+        studio.record('Kullanıcı', 'Sohbet', 'x', 'yedeklenecek söz')
+        spot = platform_runtime.data_home() / 'yedek'
+        spot.mkdir(parents=True, exist_ok=True)
+        for n in range(1, 10):
+            (spot / f'2020-01-0{n}.zip').write_bytes(b'')
+        with zipfile.ZipFile(sense.backup()) as z:
+            self.assertLessEqual(set(z.namelist()), {'history/events.jsonl', 'config.json'})
+            self.assertIn('yedeklenecek söz', z.read('history/events.jsonl').decode())
+        self.assertEqual(len(list(spot.iterdir())), sense.KEEP)
+
+    def test_mac_archive_is_unpacked_safely(self):
+        import io, kit, tarfile
+        file = self.tmp / 'a.tgz'
+        with tarfile.open(file, 'w:gz') as t:
+            for name, mode in (('ust/llama-server', 0o755), ('../../kacak.txt', 0o644)):
+                item = tarfile.TarInfo(name)
+                item.size, item.mode = 3, mode
+                t.addfile(item, io.BytesIO(b'abc'))
+        kit.unzip(file, self.tmp / 'a')
+        self.assertEqual(sorted(p.name for p in (self.tmp / 'a').iterdir()), ['kacak.txt', 'llama-server'])
+        self.assertFalse((self.tmp.parent / 'kacak.txt').exists())
+
     def test_readme_prompts_match_the_app(self):
         import providers
         readme = (ROOT / 'README.md').read_text('utf8')

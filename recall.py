@@ -1,7 +1,7 @@
 """Ajanın sığmayan eski kayıtları istemesi (ARA / AÇ). Harici veritabanı veya ağ gerektirmez."""
 from studio import *
 import math
-import hub, ledger
+import hub, ledger, sense
 
 TURNS = 2
 ROOM = 9000
@@ -57,11 +57,12 @@ def show(x, limit):
     return f"[{x['id']} · {x['who']} · {ledger.stamp(x['at'])}] {hub.clip(x['text'], limit)}"
 
 
-def cut(text, want):
+def cut(text, want, part=None):
+    """Kaydın aranan söze veya anlama en yakın bölümü."""
     if len(text) <= 700:
         return text
     low = fold(text)
-    spots = [s for w in want for s in [low.find(w)] if s >= 0]
+    spots = [s for w in want for s in [low.find(w)] if s >= 0] if part is None else [part * sense.STEP + 150]
     start = max(0, min(spots, default=0) - 150)
     return ('… ' if start else '') + text[start:start + 700] + ' …'
 
@@ -96,10 +97,19 @@ def fetch(j, wants):
             docs = [(x, words(x['text'])) for x in pool]
             rare = {w: sum(w in d for _, d in docs) for w in want}
             score = lambda d: sum(math.log((total + 1) / max(1, rare[w])) ** 2 for w in want & d)
-            best = [i for *_, i in sorted(((score(d), x['at'], i) for i, (x, d) in enumerate(docs) if want & d), reverse=True)[:8]]
+            exact = [i for *_, i in sorted(((score(d), x['at'], i) for i, (x, d) in enumerate(docs) if want & d), reverse=True)[:50]]
+            home = {}
+            for i, x in enumerate(pool):
+                home.setdefault(sense.key(x['raw']), i)  # Aynı metin yinelendiyse ilki gösterilir
+            like = [(home[r], p) for r, p in sense.near(arg, home)]
+            part, mark = dict(like), {}
+            for order in (exact, [i for i, _ in like]):  # İki sıralama birleşir: ikisinde de üstte olan öne geçer
+                for n, i in enumerate(order):
+                    mark[i] = mark.get(i, 0) + 1 / (30 + n)
+            best = sorted(mark, key=lambda i: (mark[i], pool[i]['at']), reverse=True)[:8]
             put(f'"{arg}" araması: ' + (f'{len(best)} kayıt, en yakından uzağa' if best else 'eşleşen kayıt yok'))
             for i in best:
                 x = pool[i]
                 if x['id'] not in ids:
-                    put(f"[{x['id']} · {x['who']} · {ledger.stamp(x['at'])}] {cut(x['text'], want)}", x['id'])
+                    put(f"[{x['id']} · {x['who']} · {ledger.stamp(x['at'])}] {cut(x['text'], want, part.get(i) if i not in exact[:8] else None)}", x['id'])
     return '\n'.join(out), ids

@@ -758,7 +758,7 @@ function cutVoice(v){
  if(!v.parts.length)return;const parts=v.parts,spoke=v.spoke,project=v.project;v.parts=[];v.size=0;v.quiet=0;v.spoke=false;if(!spoke)return;
  turning++;queue=queue.then(async()=>{try{if(v.dropped)return;const t=await post('speech',wav(parts),true);if(t&&!v.dropped){v.wrote=true;if(S.project===project)insert(t);else later(project,t)}}catch(e){hintText(e.message,true)}finally{turning--;if(!voice&&!turning&&!v.wrote&&!v.dropped)hintText('Konuşma duyulmadı. Mikrofonu kontrol edip yeniden dene.',true);last.voice='';voiceBar()}})}
 async function startVoice(){
- if(!data.speech)return voiceSetup();
+ if(!data.speech)return kitSetup('ses');
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
  catch(e){return hintText(e.name==='NotAllowedError'?'Mikrofon izni verilmedi. Tarayıcının veya sistemin mikrofon izinlerini kontrol et.':'Mikrofon bulunamadı.',true)}
  const ctx=new AudioContext({sampleRate:16000}),node=ctx.createScriptProcessor(4096,1,1),v=voice={stream,ctx,node,parts:[],size:0,quiet:0,spoke:false,floor:.01,at:Date.now(),project:S.project,wrote:false,dropped:false};
@@ -775,12 +775,15 @@ function stopVoice(drop){const v=voice;if(!v)return;voice=null;v.stream.getTrack
  if(drop)v.dropped=true;else if(v.spoke)cutVoice(v);else if(!turning&&!v.wrote)hintText('Konuşma duyulmadı. Mikrofonu kontrol edip yeniden dene.',true);voiceBar();draw()}
 function later(p,t){const old=drafts[p]||'';drafts[p]=old+(old&&!/\s$/.test(old)?' ':'')+t;keep.set('drafts',drafts)}
 /* Kurulu değilse: ne kadar indirileceği söylenir, kullanıcı isterse indirilir */
-function kitBody(){const k=data.kit.ses;return [
- k.ready?h('p',{text:'Sesle yazma hazır. Mikrofon düğmesine basıp konuşabilirsin.'}):h('p',{class:'mut',text:'Sesini bu bilgisayarda yazıya çevirir, ses kaydın dışarı gönderilmez. Bir kez '+Math.round(k.size/1e6)+' MB indirilir (Whisper modeli, Hugging Face ve GitHub).'}),
+const KITS={ses:['Sesle yazma','Sesle yazma hazır. Mikrofon düğmesine basıp konuşabilirsin.','Sesini bu bilgisayarda yazıya çevirir, ses kaydın dışarı gönderilmez.','Whisper modeli'],
+ anlam:['Anlamına göre arama','Hazır. Ajanlar eski kayıtları aynı kelimeler geçmese de bulur.','Ajanlar ekip hafızasında ararken aynı kelimeler geçmeyen ilgili kayıtları da bulur. Kayıtların bu bilgisayardan çıkmaz.','Nomic dil modeli ve llama.cpp']};
+let kitName='ses';
+function kitBody(){const k=data.kit[kitName],t=KITS[kitName];if(k.able===false)return [h('p',{class:'mut',text:'Bu bilgisayarda desteklenmiyor. Arama kelimelerle çalışmayı sürdürür.'}),h('div',{class:'rowed'},button('Kapat',()=>$('kitBox').close(),'btn'))];return [
+ k.ready?h('p',{text:t[1]}):h('p',{class:'mut',text:t[2]+' Bir kez '+Math.round(k.size/1e6)+' MB indirilir ('+t[3]+', Hugging Face ve GitHub).'}),
  !k.ready&&k.need&&h('p',{},'Önce Terminal’de şunu çalıştır: ',h('code',{text:k.need})),
  k.error&&h('p',{class:'wrong',role:'alert',text:k.error}),
- h('div',{class:'rowed'},!k.ready&&(k.busy?h('span',{class:'mut',role:'status',text:'İndiriliyor · %'+k.percent}):k.percent!==100&&button(k.error?'Yeniden dene':'İndir ve kur',()=>act('kit',{name:'ses'}),'btn main')),button('Kapat',()=>$('kitBox').close(),'btn'))].filter(Boolean)}
-function voiceSetup(){if($('kitBox'))return;const d=dialog('small','Sesle yazma',h('h2',{text:'Sesle yazma'}),h('div',{id:'kitBody'},kitBody()));d.id='kitBox'}
+ h('div',{class:'rowed'},!k.ready&&(k.busy?h('span',{class:'mut',role:'status',text:'İndiriliyor · %'+k.percent}):k.percent!==100&&button(k.error?'Yeniden dene':'İndir ve kur',()=>act('kit',{name:kitName}),'btn main')),button('Kapat',()=>$('kitBox').close(),'btn'))].filter(Boolean)}
+function kitSetup(name){if($('kitBox'))return;kitName=name;const d=dialog('small',KITS[name][0],h('h2',{text:KITS[name][0]}),h('div',{id:'kitBody'},kitBody()));d.id='kitBox'}
 let starting=false;
 $('mic').onclick=async()=>{if(voice)return stopVoice();if(starting)return;starting=true;try{await startVoice()}finally{starting=false}};
 
@@ -1107,7 +1110,8 @@ const BAR=[
  ['Ayarlar',x=>[
   entry('plug','LLM Bağla ve Ayarlar',x(()=>go('#kurulum')),activeAgents().length?activeAgents().join(', ')+' bağlı':'Model bağla'),
   entry(data.paused?'play':'pause',data.paused?'Sırayı aç':'Sırayı duraklat',x(()=>act(data.paused?'resume':'pause'))),
-  entry('mic','Sesle yazma',x(voiceSetup),data.kit?.ses.ready?'Kurulu':'Kurulu değil'),
+  entry('mic','Sesle yazma',x(()=>kitSetup('ses')),data.kit?.ses.ready?'Kurulu':'Kurulu değil'),
+  entry('note','Anlamına göre arama',x(()=>kitSetup('anlam')),data.kit?.anlam.ready?'Kurulu':'Kurulu değil'),
   h('hr'),
   entry(data.update?.auto?'check':'x','Yeni sürümleri kendiliğinden denetle',x(()=>act('updates/auto',{on:!data.update?.auto})),data.update?.auto?'Açık':'Kapalı')]],
  ['Yardım',x=>[
