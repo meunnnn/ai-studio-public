@@ -1,0 +1,594 @@
+"""Çapraz platform çalışma katmanı, sağlayıcı sözleşmesi, SSE UTF-8 akışı,
+dinamik ajan kadrosu, --doctor teşhisi ve yerel HTTP güvenlik başlığı testleri."""
+import contextlib, http.client, http.server, json, os, socket, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+
+class RuntimeAndProviderTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        os.environ['AI_STUDIO_HOME'] = self._tmp.name
+        import config, crew, rounds
+        rounds.quotas.clear()
+        crew.seats.clear()
+        crew.wants.clear()
+        crew.waiting.clear()
+        crew.faults.clear()
+        crew.rest.clear()
+
+    def tearDown(self):
+        os.environ.pop('AI_STUDIO_HOME', None)
+        self._tmp.cleanup()
+
+    def test_clean_env_isolates_ambient_api_keys(self):
+        import platform_runtime
+        old = os.environ.get('OPENAI_API_KEY')
+        os.environ['OPENAI_API_KEY'] = 'dummy_openai_ambient_value'
+        try:
+            detected = platform_runtime.has_ambient_api_env()
+            self.assertIn('OPENAI_API_KEY', detected)
+            clean = platform_runtime.isolated_cli_env()
+            self.assertNotIn('OPENAI_API_KEY', clean)
+        finally:
+            if old is None:
+                os.environ.pop('OPENAI_API_KEY', None)
+            else:
+                os.environ['OPENAI_API_KEY'] = old
+
+    def test_credentials_masked_and_never_exposed_in_public_view(self):
+        import config
+        self.assertTrue(config.needs_onboarding())
+        config.update_provider('Claude', mode='api', api_key='dummy_claude_secret_9876', enabled=True)
+        view = config.public_view(ROOT)
+        serialized = json.dumps(view)
+        self.assertNotIn('dummy_claude_secret_9876', serialized)
+        self.assertTrue(view['providers']['Claude']['hasKey'])
+        self.assertTrue(view['providers']['Claude']['maskedKey'].endswith('9876'))
+        # Proje eklenmeden onboarding tamamlanmış sayılmaz
+        self.assertTrue(view['needsOnboarding'])
+        proj = config.add_project('Deneme Projesi')
+        self.assertEqual(proj, 'Deneme Projesi')
+        view2 = config.public_view(ROOT)
+        self.assertFalse(view2['needsOnboarding'])
+        self.assertEqual(view2['activeAgents'], ['Claude'])
+
+    def test_dynamic_heirs_respects_paid_api_failover_opt_in(self):
+        import config, crew
+        config.update_provider('Claude', mode='cli', enabled=True)
+        config.update_provider('Codex', mode='api', api_key='dummy_openai_secret_1234', enabled=True)
+        # Varsayılan olarak abonelik CLI'dan ücretli API'ye otomatik devir kapalıdır
+        self.assertEqual(crew.heirs_of('Claude'), [])
+        config.update_provider('Codex', allow_paid_failover=True)
+        self.assertEqual(crew.heirs_of('Claude'), ['Codex'])
+        # Ancak klasör içi araç gerektiren görevde API ajanı devralamaz
+        self.assertEqual(crew.heirs_of('Claude', require_workspace_tools=True), [])
+
+    def test_sse_incremental_utf8_decoding_handles_split_multibyte_chars(self):
+        import providers
+        # 'ğüşiöçİ' çok baytlı UTF-8 dizisini bayt ortasından bölen sahte akış
+        sample = 'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Çalışma ğüşiöçİ tamam"}}\n\ndata: [DONE]\n'
+        raw = sample.encode('utf8')
+
+        class SplitStream:
+            def __init__(self, data: bytes):
+                self.data = data
+                self.pos = 0
+
+            def read(self, _size: int = 1024) -> bytes:
+                if self.pos >= len(self.data):
+                    return b''
+                # Her okumada yalnızca 3 bayt döndürerek UTF-8 karakterlerini ortadan böl
+                end = min(len(self.data), self.pos + 3)
+                chunk = self.data[self.pos:end]
+                self.pos = end
+                return chunk
+
+        lines = list(providers._iter_sse_lines(SplitStream(raw)))
+        data_lines = [l[5:].strip() for l in lines if l.startswith('data:') and l[5:].strip() != '[DONE]']
+        self.assertEqual(len(data_lines), 1)
+        extracted = providers._extract_sse_text('Claude', json.loads(data_lines[0]))
+        self.assertEqual(extracted, 'Çalışma ğüşiöçİ tamam')
+
+    def test_contained_process_termination(self):
+        import platform_runtime
+        p = platform_runtime.popen_contained(
+            [sys.executable, '-c', 'import time; time.sleep(30)'],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        try:
+            self.assertIsNone(p.poll())
+            platform_runtime.kill_contained(p)
+            p.wait(timeout=5)
+            self.assertIsNotNone(p.poll())
+        finally:
+            if p.stdout:
+                p.stdout.close()
+            if p.stderr:
+                p.stderr.close()
+            platform_runtime.release_contained(p)
+
+    def test_doctor_json_masks_secrets(self):
+        import config, doctor
+        config.update_provider('Gemini', mode='api', api_key='dummy_gemini_secret_9911', enabled=True)
+        rep = doctor.run_diagnostics(ROOT, port=58765)
+        raw = json.dumps(rep)
+        self.assertNotIn('dummy_gemini_secret_9911', raw)
+        self.assertTrue(rep['providers']['Gemini']['api_key_masked'].endswith('9911'))
+        self.assertTrue(rep['python_supported'])
+
+    def test_pure_stdlib_png_header_validation(self):
+        import review
+        # 1x1 geçerli PNG başlığı
+        png_1x1 = (
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR'
+            b'\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde'
+            b'\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        fmt, w, h = review._detect_image_info(png_1x1)
+        self.assertEqual((fmt, w, h), ('png', 1, 1))
+
+    def test_http_server_csrf_and_onboarding_endpoints(self):
+        import studio
+        # Boş bir yerel port üzerinde HTTP güvenlik ve kurulum uçlarını doğrula
+        old_port, old_host = studio.PORT, studio.host
+        srv = studio.Server(('127.0.0.1', 0), studio.Handler)
+        port = srv.server_address[1]
+        studio.PORT = port
+        studio.host = f'127.0.0.1:{port}'
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            # 1. GET /setup çalışmalı ve hazır promptları döndürmeli
+            req = urllib.request.Request(f'http://127.0.0.1:{port}/setup', headers={'Host': f'127.0.0.1:{port}'})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                setup = json.loads(resp.read().decode('utf8'))
+                self.assertTrue(setup['needsOnboarding'])
+                self.assertIn('Claude', setup['prompts'])
+                self.assertEqual(len(setup['comingSoon']), 5)
+
+            # 2. X-Studio ve Origin başlığı olmadan POST 403 dönmeli
+            bad_req = urllib.request.Request(
+                f'http://127.0.0.1:{port}/projects/add',
+                data=json.dumps({'name': 'Test'}).encode('utf8'),
+                headers={'Host': f'127.0.0.1:{port}'},
+                method='POST',
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(bad_req, timeout=5)
+            self.assertEqual(ctx.exception.code, 403)
+            ctx.exception.close()
+
+            # 3. Geçerli yerel başlıklarla proje oluşturulabilmeli
+            good_req = urllib.request.Request(
+                f'http://127.0.0.1:{port}/projects/add',
+                data=json.dumps({'name': 'Yeni Uygulama'}).encode('utf8'),
+                headers={
+                    'Host': f'127.0.0.1:{port}',
+                    'Origin': f'http://127.0.0.1:{port}',
+                    'X-Studio': '1',
+                    'Content-Type': 'application/json',
+                },
+                method='POST',
+            )
+            with urllib.request.urlopen(good_req, timeout=5) as resp:
+                out = json.loads(resp.read().decode('utf8'))
+                self.assertEqual(out['id'], 'Yeni Uygulama')
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            studio.PORT, studio.host = old_port, old_host
+
+
+# Gerçek CLI yerine geçen sahte araç: argümanları, stdin'i ve ortamı kaydeder, sağlayıcının akış biçiminde yanıtlar.
+FAKE_CLI = r"""
+import json, os, pathlib, sys
+name, args = sys.argv[1], sys.argv[2:]
+home = pathlib.Path(__file__).parent
+if args[:1] == ['--version']:
+    print(name + ' 9.9.9'); sys.exit()
+if args[:1] == ['models']:
+    print('Fetching available models...\ngemini-test-1\tGemini Test'); sys.exit()
+if args[:2] in (['auth', 'status'], ['login', 'status']):
+    print('{"loggedIn": true}'); sys.exit()
+if not any(a in args for a in ('exec', '-p', 'stream-json')):
+    sys.exit(3)
+sent = sys.stdin.buffer.read().decode('utf8')
+(home / (name + '.json')).write_text(json.dumps(dict(args=args, sent=sent, cwd=os.getcwd(), env=dict(os.environ))), 'utf8')
+if 'Edit' in ' '.join(args):
+    f = pathlib.Path('merhaba.txt')
+    f.write_bytes(f.read_bytes().replace(b'eski', b'yeni'))
+say = lambda d: print(json.dumps(d), flush=True)
+if name == 'claude':
+    say(dict(type='result', subtype='success', is_error=False, result='Yanıt: ğüşiöç', session_id='s'))
+elif name == 'codex':
+    pathlib.Path(args[args.index('-o') + 1]).write_text('Yanıt: ğüşiöç', 'utf8')
+else:
+    say(dict(event='step_update', step_update=dict(step_index=0, step_type='agent_response', text_delta='Yanıt: ')))
+    say(dict(event='result', result=dict(status='SUCCESS', response='Yanıt: ğüşiöç', conversation_id='c')))
+"""
+TRICKY = 'ilk satır "tırnak" & echo SIZDI > sizdi.txt\nikinci satır %PATH% ğüş'
+
+
+class Sse(http.server.BaseHTTPRequestHandler):
+    """Yerel sahte sağlayıcı API'si."""
+    script, seen, gate = [], [], threading.Event()
+    status = 200
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        self.reply(200, json.dumps({'data': [{'id': 'claude-sonnet-5-6'}, {'id': 'baska-model'}]}).encode())
+
+    def reply(self, status, raw):
+        self.send_response(status)
+        self.send_header('Content-Length', str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_POST(self):
+        Sse.seen.append((self.path, dict(self.headers), json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
+        if Sse.status != 200:
+            return self.reply(Sse.status, b'{"error": {"message": "hata"}}')
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.end_headers()
+        with contextlib.suppress(OSError):
+            for step in Sse.script:
+                if step == 'BEKLE':
+                    Sse.gate.wait(8)
+                else:
+                    self.wfile.write(b'data: ' + json.dumps(step).encode() + b'\n\n')
+                    self.wfile.flush()
+
+
+class HardeningTests(unittest.TestCase):
+    """Herkese açık sürümden önce bulunan hataların geri gelmesini önleyen testler."""
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.tmp = Path(self._tmp.name).resolve()
+        self.home = self.tmp / 'veri'
+        os.environ['AI_STUDIO_HOME'] = str(self.home)
+        import platform_runtime
+        platform_runtime._found.clear()
+
+    def tearDown(self):
+        os.environ.pop('AI_STUDIO_HOME', None)
+        self._tmp.cleanup()
+
+    def fake_cli(self, name):
+        script = self.tmp / 'sahte_cli.py'
+        script.write_text(FAKE_CLI, 'utf8')
+        if os.name == 'nt':
+            path = self.tmp / (name + '.cmd')  # npm'nin Windows'ta kurduğu sarmalayıcıyla aynı tür
+            path.write_text(f'@"{sys.executable}" "{script}" {name} %*\r\n', 'utf8')
+        else:
+            path = self.tmp / name
+            path.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" {name} "$@"\n', 'utf8')
+            path.chmod(0o755)
+        return str(path)
+
+    def ask(self, agent, name, **job):
+        import config, jobs
+        config.add_project('Deneme')
+        config.update_provider(agent, mode='cli', cli_path=self.fake_cli(name), enabled=True)
+        j = {'job': 'is-' + name, 'project': 'Deneme', **job}
+        answer, _ = jobs.request(j, agent, TRICKY, 'medium', {'text': ''})
+        self.assertEqual(answer, 'Yanıt: ğüşiöç')
+        return json.loads((self.tmp / (name + '.json')).read_text('utf8'))
+
+    # ---- CLI çağrıları ----
+    def test_prompts_go_through_stdin_never_the_command_line(self):
+        for agent, name in (('Claude', 'claude'), ('Codex', 'codex'), ('Gemini', 'agy')):
+            with self.subTest(agent):
+                got = self.ask(agent, name)
+                sent = got['sent'].replace('\r\n', '\n')
+                if agent == 'Gemini':
+                    sent = json.loads(sent)['message']['content']
+                self.assertEqual(sent, TRICKY)
+                self.assertFalse(any('tırnak' in a or 'SIZDI' in a for a in got['args']))
+                self.assertNotIn('--model', got['args'], 'Model seçilmediyse karar CLI\'nin olmalı')
+                self.assertEqual(list(self.tmp.rglob('sizdi.txt')), [])
+
+    def test_chat_agents_get_no_write_or_shell_tools(self):
+        args = self.ask('Claude', 'claude')['args']
+        self.assertEqual(args[args.index('--tools') + 1], '')
+        args = self.ask('Codex', 'codex')['args']
+        self.assertEqual(args[args.index('--sandbox') + 1], 'read-only')
+        args = self.ask('Gemini', 'agy')['args']
+        self.assertEqual(args[args.index('--mode') + 1], 'plan')
+        args = self.ask('Gemini', 'agy', room=str(self.tmp), write=True)['args']
+        self.assertEqual(args[args.index('--mode') + 1], 'accept-edits', 'auto modu klasör dışına yazabilir')
+        import jobs
+        for writes in (False, True):
+            rules = jobs.agy_permissions(self.tmp, writes)['permissions']
+            self.assertIn('command(*)', rules['deny'])
+            self.assertEqual(any(r.startswith('write_file') for r in rules['allow']), writes)
+
+    def test_nested_session_and_api_variables_do_not_reach_cli(self):
+        names = {'ANTHROPIC_API_KEY': 'x', 'CLAUDECODE': '1', 'CLAUDE_CODE_SESSION_ID': 'x', 'CLAUDE_CONFIG_DIR': str(self.tmp)}
+        before = {k: os.environ.get(k) for k in names}
+        os.environ.update(names)
+        try:
+            env = self.ask('Claude', 'claude')['env']
+        finally:
+            for k, v in before.items():
+                os.environ.pop(k) if v is None else os.environ.update({k: v})
+        self.assertNotIn('ANTHROPIC_API_KEY', env)
+        self.assertNotIn('CLAUDECODE', env)
+        self.assertNotIn('CLAUDE_CODE_SESSION_ID', env)
+        self.assertEqual(env['CLAUDE_CONFIG_DIR'], str(self.tmp))
+        self.assertEqual(env['CLAUDE_CODE_EFFORT_LEVEL'], 'medium')
+
+    def test_cli_login_probe(self):
+        import providers
+        got = providers.test_connection('Gemini', mode='cli', cli_path=self.fake_cli('agy'))
+        self.assertTrue(got['ok'], got)
+        self.assertEqual(got['models'], ['gemini-test-1'])
+
+    # ---- API akışı ----
+    @contextlib.contextmanager
+    def api(self, *script, status=200):
+        import config, providers
+        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Sse)
+        srv.daemon_threads = True
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        old = dict(providers.API_BASE)
+        providers.API_BASE.update(dict.fromkeys(old, f'http://127.0.0.1:{srv.server_address[1]}/v1'))
+        Sse.script, Sse.seen, Sse.gate, Sse.status = list(script), [], threading.Event(), status
+        for n in config.ALL_AGENTS:
+            config.set_api_key(n, 'deneme-anahtari')
+        try:
+            yield
+        finally:
+            Sse.gate.set()
+            providers.API_BASE.update(old)
+            srv.shutdown()
+            srv.server_close()
+
+    CLAUDE_END = {'type': 'message_delta', 'delta': {'stop_reason': 'end_turn'}}
+
+    @staticmethod
+    def said(text):
+        return {'type': 'content_block_delta', 'delta': {'type': 'text_delta', 'text': text}}
+
+    def test_api_stream_is_live(self):
+        """İlk parça, yanıtın kalanı gelmeden ekrana ulaşmalı."""
+        import providers
+        with self.api(self.said('bir'), 'BEKLE', self.said(' iki'), self.CLAUDE_END):
+            began = time.monotonic()
+            answer, model = providers.stream_api('Claude', 'soru', on_delta=lambda t: Sse.gate.set())
+            self.assertLess(time.monotonic() - began, 5, 'Akış tamponda bekletildi')
+            self.assertEqual((answer, model), ('bir iki', 'claude-sonnet-5-6'))
+            self.assertNotIn('deneme-anahtari', Sse.seen[0][0])
+
+    def test_api_formats_for_openai_and_gemini(self):
+        import providers
+        with self.api({'choices': [{'delta': {'content': 'selam'}}]}, {'choices': [{'delta': {}, 'finish_reason': 'stop'}]}):
+            self.assertEqual(providers.stream_api('Codex', 'x')[0], 'selam')
+        parts = [{'text': 'iç düşünce', 'thought': True}, {'text': 'selam'}]
+        with self.api({'candidates': [{'content': {'parts': parts}, 'finishReason': 'STOP'}]}):
+            self.assertEqual(providers.stream_api('Gemini', 'x')[0], 'selam')
+
+    def test_api_cancel_and_timeout_work_while_server_is_silent(self):
+        import providers
+        for code, options in (('CANCELLED', {'cancel_check': lambda: False}), ('TIMEOUT', {'timeout': 1})):
+            with self.subTest(code), self.api(self.said('bir'), 'BEKLE'):
+                began = time.monotonic()
+                with self.assertRaises(providers.ProviderError) as ctx:
+                    providers.stream_api('Claude', 'x', **options)
+                self.assertEqual(ctx.exception.code, code)
+                self.assertLess(time.monotonic() - began, 6)
+
+    def test_api_incomplete_answers_are_errors(self):
+        import providers
+        cut = {'type': 'message_delta', 'delta': {'stop_reason': 'max_tokens'}}
+        fail = {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': 'yavaş'}}
+        for script, code in (([self.said('a'), cut], 'CONFIG'), ([self.said('a')], 'NETWORK'), ([self.said('a'), fail], 'QUOTA')):
+            with self.subTest(code), self.api(*script), self.assertRaises(providers.ProviderError) as ctx:
+                providers.stream_api('Claude', 'x')
+            self.assertEqual(ctx.exception.code, code)
+        for status, code in ((401, 'AUTH'), (404, 'CONFIG'), (429, 'QUOTA'), (500, 'NETWORK')):
+            with self.subTest(status), self.api(status=status), self.assertRaises(providers.ProviderError) as ctx:
+                providers.stream_api('Claude', 'x')
+            self.assertEqual(ctx.exception.code, code)
+
+    def test_testing_a_key_saves_nothing(self):
+        import config, providers
+        with self.api():
+            config.set_api_key('Claude', '')
+            before = config.load()
+            got = providers.test_connection('Claude', mode='api', api_key='yeni-anahtar-1234')
+            self.assertTrue(got['ok'], got)
+            self.assertIn('baska-model', got['models'])
+            self.assertIn('Uyarı', providers.test_connection('Claude', mode='api', api_key='x', model='olmayan')['detail'])
+            self.assertEqual(config.load(), before)
+            self.assertEqual(config.get_api_key('Claude'), '')
+
+    # ---- Ayarlar, dosyalar ----
+    def test_config_guards(self):
+        import config
+        for bad in ('CON', 'nul.txt', 'a/b', '..', 'nokta.', ''):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                config.add_project(bad)
+        self.assertEqual(config.add_project('Uygulama'), config.add_project('UYGULAMA'))
+        for bad in (Path.home(), ROOT, self.home):
+            with self.subTest(str(bad)), self.assertRaises(ValueError):
+                config.add_project('Kod', str(bad))
+        with self.assertRaises(ValueError):
+            config.update_provider('Claude', model='x & calc')
+        config.update_provider('Claude', mode='api', api_key='anahtar-12345', enabled=True)
+        config.update_provider('Claude', clear_key=True)
+        self.assertEqual(config.active_agents(), [])
+
+    def test_broken_config_is_kept_aside(self):
+        import config
+        config.add_project('Eski')
+        config.config_path().write_text('{bozuk', 'utf8')
+        self.assertEqual(config.projects_list(), [])
+        self.assertEqual(len(list(self.home.glob('config.bozuk-*.json'))), 1)
+
+    def test_atomic_write_keeps_file_mode_and_locks_secrets(self):
+        import config, platform_runtime
+        f = self.tmp / 'calistir.sh'
+        f.write_text('eski', 'utf8')
+        config.set_api_key('Claude', 'anahtar-12345')
+        if os.name == 'nt':
+            acl = subprocess.run(['icacls', str(config.credentials_path())], capture_output=True, text=True, errors='replace').stdout
+            self.assertEqual(acl.count(':('), 1, acl)
+        else:
+            f.chmod(0o755)
+            self.assertEqual(config.credentials_path().stat().st_mode & 0o777, 0o600)
+        mode = f.stat().st_mode
+        platform_runtime.atomic_write(f, b'yeni')
+        self.assertEqual((f.read_bytes(), f.stat().st_mode), (b'yeni', mode))
+
+    # ---- Süreçler ----
+    @staticmethod
+    def alive(pid):
+        if os.name == 'nt':
+            out = subprocess.run(['tasklist', '/FI', f'PID eq {pid}', '/NH'], capture_output=True, text=True, errors='replace').stdout
+            return str(pid) in out
+        out = subprocess.run(['ps', '-o', 'stat=', '-p', str(pid)], capture_output=True, text=True).stdout.strip()
+        return bool(out) and not out.startswith('Z')
+
+    def test_killing_a_process_takes_its_children_too(self):
+        import platform_runtime
+        code = 'import subprocess,sys,time; c=subprocess.Popen([sys.executable,"-c","import time;time.sleep(60)"]); print(c.pid,flush=True); time.sleep(60)'
+        p = platform_runtime.popen_contained([sys.executable, '-c', code], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+        child = int(p.stdout.readline())
+        self.assertTrue(self.alive(child))
+        platform_runtime.kill_contained(p)
+        p.wait(5)
+        p.stdout.close()
+        platform_runtime.release_contained(p)
+        end = time.monotonic() + 5
+        while self.alive(child) and time.monotonic() < end:
+            time.sleep(0.1)
+        self.assertFalse(self.alive(child), 'Torun süreç açık kaldı')
+
+    def test_orphans_from_a_crash_are_reaped(self):
+        import platform_runtime
+        extra = {} if os.name == 'nt' else {'start_new_session': True}
+        p = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(60)'], stdin=subprocess.DEVNULL, **extra)
+        other = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(60)'], stdin=subprocess.DEVNULL, **extra)
+        try:
+            platform_runtime._record_pid(p.pid, p.pid, platform_runtime._process_birth_marker(p.pid))
+            platform_runtime._record_pid(other.pid, other.pid, 'başka zaman')  # aynı PID'yi sonradan alan yabancı süreç
+            self.assertEqual(platform_runtime.reap_orphans(), 1)
+            p.wait(5)
+            self.assertIsNone(other.poll())
+        finally:
+            for x in (p, other):
+                x.kill()
+                x.wait(5)
+
+    # ---- Gerçek sunucu ----
+    def studio(self, *args):
+        return subprocess.run([sys.executable, str(ROOT / 'studio.py'), *args], stdin=subprocess.DEVNULL, capture_output=True,
+                              encoding='utf8', errors='replace', timeout=60, env={**os.environ, 'PYTHONIOENCODING': 'cp1252'})
+
+    def call(self, port, path, body=None, host=None, raw=False):
+        own = f'127.0.0.1:{port}'
+        req = urllib.request.Request(
+            f'http://{own}{path}', data=None if body is None else json.dumps(body).encode(),
+            headers={'Host': host or own, **({} if body is None else {'Origin': f'http://{own}', 'X-Studio': '1'})})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            if raw:
+                return resp.read().decode('utf8'), resp.headers
+            got = json.loads(resp.read())
+        self.assertNotIn('error', got)
+        return got
+
+    def wait_for(self, port, test, what):
+        end = time.monotonic() + 30
+        while time.monotonic() < end:
+            events = self.call(port, '/events')['events']
+            hit = next((e for e in events if test(e)), None)
+            if hit:
+                return hit
+            time.sleep(0.2)
+        self.fail(what + ' gelmedi: ' + json.dumps([(e['who'], e.get('phase'), e['body'][:200]) for e in events[-6:]], ensure_ascii=False))
+
+    def test_server_lifecycle_and_full_approval_flow(self):
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            port = s.getsockname()[1]
+        code = self.tmp / 'uygulama'
+        code.mkdir()
+        (code / 'merhaba.txt').write_bytes(b'eski metin\n')
+        first = self.studio('--open', '--no-browser', '--port', str(port))
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        try:
+            # Başlatıcı ikinci kez açılınca yeni sunucu değil, aynı adres
+            again = self.studio('--open', '--no-browser')
+            self.assertIn(f'127.0.0.1:{port}/', again.stdout)
+            # Aynı veri klasörüyle ikinci sunucu reddedilir ve çalışan sunucu etkilenmez
+            second = self.studio('--port', str(port + 1 if port < 65535 else port - 1))
+            self.assertNotEqual(second.returncode, 0)
+            self.assertIn('zaten açık', second.stderr)
+
+            page, headers = self.call(port, '/', raw=True)
+            self.assertIn('<title>AI Studio</title>', page)
+            self.assertIn("script-src 'self';", headers['Content-Security-Policy'])
+            link = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+            link.request('GET', '/', headers={'Host': f'localhost:{port}'})
+            moved = link.getresponse()
+            self.assertEqual((moved.status, moved.headers['Location']), (302, f'http://127.0.0.1:{port}/'))
+            link.close()
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                self.call(port, '/events', host='kotu.example')
+            self.assertEqual(ctx.exception.code, 403)
+            ctx.exception.close()
+            self.assertIn(f'--port {port}' if port != 8765 else 'studio.py', self.call(port, '/setup')['prompts']['Claude'])
+            self.assertTrue(self.call(port, '/settings', {'paid_failover': True})['id'])
+
+            # İlk kurulum: proje, kod klasörü, sahte CLI ile bağlantı testi ve etkinleştirme
+            self.call(port, '/projects/add', {'name': 'Deneme', 'path': str(code)})
+            cli = self.fake_cli('claude')
+            self.assertTrue(self.call(port, '/providers/test', {'agent': 'Claude', 'mode': 'cli', 'cli_path': cli})['id']['ok'])
+            view = self.call(port, '/providers/save', {'agent': 'Claude', 'mode': 'cli', 'cli_path': cli, 'enabled': True})['id']
+            self.assertFalse(view['needsOnboarding'])
+
+            # Ajan kopyada düzenler, gerçek dosya ancak onayla değişir, geri al eski haline döndürür
+            job = self.call(port, '/job', {'project': 'Deneme', 'mode': 'Görev', 'people': ['Claude'], 'text': 'Metni yenile', 'share': True})['id']
+            offer = self.wait_for(port, lambda e: e.get('pack') and e.get('job') == job, 'Değişiklik önerisi')
+            self.assertEqual((code / 'merhaba.txt').read_bytes(), b'eski metin\n')
+            self.call(port, '/decision', {'id': offer['proposal'], 'action': 'Onayla'})
+            self.assertEqual((code / 'merhaba.txt').read_bytes(), b'yeni metin\n')
+            self.call(port, '/decision', {'id': offer['proposal'], 'action': 'Geri al'})
+            self.assertEqual((code / 'merhaba.txt').read_bytes(), b'eski metin\n')
+        finally:
+            stopped = self.studio('--stop')
+        self.assertIn('kapatıldı', stopped.stdout)
+        self.assertFalse((self.home / 'server.json').exists())
+        self.assertIn('yok', self.studio('--stop').stdout)
+
+    def test_readme_prompts_match_the_app(self):
+        import providers
+        readme = (ROOT / 'README.md').read_text('utf8')
+        for agent, text in providers.setup_prompts().items():
+            self.assertIn(text, readme, agent)
+
+    @unittest.skipIf(os.name == 'nt', 'Yalnızca macOS/Linux')
+    def test_posix_launcher(self):
+        launcher = ROOT / 'Baslat.command'
+        self.assertNotIn(b'\r', launcher.read_bytes())
+        self.assertTrue(os.access(launcher, os.X_OK), 'Baslat.command çalıştırılabilir değil')
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            port = s.getsockname()[1]
+        # Finder gibi dar bir PATH ile
+        env = {'PATH': f'{Path(sys.executable).parent}:/usr/bin:/bin', 'HOME': str(Path.home()), 'AI_STUDIO_HOME': str(self.home)}
+        try:
+            r = subprocess.run([str(launcher), '--no-browser', '--port', str(port)], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+            self.assertIn(f'127.0.0.1:{port}/', r.stdout, r.stderr)
+        finally:
+            self.studio('--stop')
+
+
+if __name__ == '__main__':
+    unittest.main()

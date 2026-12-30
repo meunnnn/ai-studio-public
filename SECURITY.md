@@ -1,0 +1,19 @@
+# Güvenlik ve Gizlilik
+
+AI Studio, LLM aboneliklerini ve API anahtarlarını üçüncü bir sunucuya vermeden kendi bilgisayarında kullanman için tasarlandı.
+
+## Nasıl korunur?
+
+1. **Yalnızca yerel erişim.** Sunucu `127.0.0.1` dışında hiçbir arayüzü dinlemez. Yazma istekleri `Host`, `Origin` ve `X-Studio` başlıklarıyla doğrulanır; başka bir web sitesi panele komut gönderemez. Aynı bilgisayarda aynı kullanıcıyla çalışan programlar bu sınırın dışındadır.
+2. **Onaysız dosya değişmez.** Ajanlar bağlı kod klasörünün `~/.ai-studio-public` altındaki kopyasında çalışır. Gerçek dosyalar yalnızca **Onaylar** ekranında **Onayla** dediğinde değişir ve **Geri al** ile döndürülebilir.
+3. **Ajan yetkileri dar tutulur.** Kabuk komutu ve ağ araçları Claude ile Antigravity CLI'de kapalıdır. Codex kendi korumalı alanında, yalnızca çalışma kopyasına yazabilecek biçimde çalışır. Bu sınırları ilgili CLI uygular; Antigravity CLI sistemin geçici klasörüne de yazabilir.
+4. **API anahtarları yerelde kalır.** `~/.ai-studio-public/credentials.json` içinde, şifrelenmeden, yalnızca senin işletim sistemi kullanıcının okuyabileceği izinlerle saklanır (macOS/Linux `0600`, Windows ACL). Tarayıcıya yalnızca son 4 hanesi gönderilir.
+5. **Yanlışlıkla ücret oluşmaz.** CLI modunda ortamdaki `OPENAI_*`, `ANTHROPIC_*`, `GEMINI_API_KEY` ve benzeri değişkenler alt sürece geçirilmez. Kotası biten işin ücretli API'ye devri varsayılan olarak kapalıdır.
+
+## Nereye veri gider?
+
+Yazdığın mesajlar, eklediğin görseller ve ilgili proje içeriği yalnızca senin bağladığın sağlayıcıya (Anthropic, OpenAI veya Google) gider ve onların koşullarına tabidir. AI Studio telemetri toplamaz.
+
+## Açık bildirimi
+
+Herkese açık Issue açma. Deponun **Security → Report a vulnerability** sayfasından özel bildirim gönder.

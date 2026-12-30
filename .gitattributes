@@ -1,0 +1,3 @@
+# Manifest özetleri her işletim sisteminde aynı kalsın diye metin dosyaları LF ile açılır.
+* text=auto eol=lf
+*.cmd text eol=crlf

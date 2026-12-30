@@ -1,0 +1,118 @@
+# AI Studio (Yerel Çok-Ajanlı Çalışma Paneli)
+
+**Claude**, **Codex (GPT)** ve **Gemini** modellerini kendi bilgisayarında, aynı proje ve ortak ekip hafızası üzerinde birlikte çalıştıran yerel panel.
+
+- **Üyelik yok, sunucu yok:** Panel yalnızca kendi bilgisayarında (`127.0.0.1`) çalışır. İnternete yalnızca senin bağladığın yapay zekâ sağlayıcısına istek gönderirken çıkılır.
+- **Kendi LLM'ini bağla:** Var olan CLI aboneliğini (`claude`, `codex`, `agy`) veya kendi API anahtarını kullan. Tek modelle de üç modelle de çalışır.
+- **Onaysız dosya değişmez:** Ajanlar kod klasörünün kopyasında çalışır. Farkı görüp onaylamadan gerçek dosyaların değişmez.
+- **Ortak ekip defteri:** Bir modelin aldığı karar (`KARAR:`), bulduğu hata (`BULGU:`) veya itirazı (`İTİRAZ:`) diğer modellerin sonraki istemlerine eklenir.
+
+## Kurulum (Windows ve macOS)
+
+Tek gereksinim **Python 3.11 veya üzeri** ([python.org](https://www.python.org/downloads/)). `pip` paketi gerekmez.
+
+1. Bu sayfada **Code → Download ZIP** ile indir ve zip'i kalıcı bir klasöre çıkar.
+2. Başlat:
+   - **Windows:** `Baslat.cmd` dosyasına çift tıkla.
+   - **macOS:** `Baslat.command` dosyasına çift tıkla. macOS indirilen dosyayı engellerse Terminal'de o klasöre geçip bir kez şunu çalıştır:
+     ```bash
+     chmod +x Baslat.command && xattr -d com.apple.quarantine Baslat.command
+     ```
+3. Tarayıcıda **LLM Bağla** ekranı açılır. En az bir modeli bağla, ilk projeni oluştur ve başla.
+
+Panel `http://127.0.0.1:8765/` adresini kullanır. Bu port doluysa sıradaki boş portu seçer ve doğru adresi kendisi açar.
+
+Sunucu arka planda çalışır. Kapatmak için proje menüsündeki **AI Studio'yu kapat** seçeneğini kullan.
+
+### Terminalden
+
+macOS'ta `python` yerine `python3` yaz.
+
+| Komut | Ne yapar |
+|---|---|
+| `python studio.py` | Sunucuyu bu pencerede başlatır |
+| `python studio.py --open` | Gerekirse arka planda başlatır, paneli tarayıcıda açar |
+| `python studio.py --stop` | Arka plandaki sunucuyu kapatır |
+| `python studio.py --doctor` | Ücretsiz, salt-okunur ortam ve oturum teşhisi (`--json` eklenebilir) |
+| `--port 8790` | Yukarıdakilerle birlikte başka port seçer |
+
+## LLM bağlama
+
+| Sağlayıcı | CLI ile (abonelik) | CLI oturumu | API anahtarı ile |
+|---|---|---|---|
+| Claude | [Claude Code](https://code.claude.com/docs) `claude` | `claude auth login` | Anthropic API |
+| Codex / GPT | [Codex CLI](https://developers.openai.com/codex) `codex` | `codex login` | OpenAI API |
+| Gemini | [Antigravity CLI](https://antigravity.google/docs) `agy` | `agy login` | Gemini API |
+
+- **Test Et** düğmesi jeton harcamadan bağlantıyı dener ve hiçbir şeyi kaydetmez.
+- API kullanımı sağlayıcı tarafından ayrıca ücretlendirilir. CLI modunda ortamda unutulmuş API anahtarları alt süreçlere geçirilmez, böylece abonelik yerine yanlışlıkla ücretli API kullanılmaz.
+- API ile bağlı model sohbete, tartışmaya ve dosya önerisine katılır; bağlı kod klasörünü okuyup değiştiren işler için CLI bağlantısı gerekir.
+- Google, Gemini CLI'yi kişisel hesaplarda [Haziran 2026'da Antigravity CLI ile değiştirdi](https://developers.googleblog.com/en/an-important-update-transitioning-gemini-cli-to-antigravity-cli/). Eski `gemini` komutu kurumsal hesaplar için desteklenmeye devam eder.
+
+**Yakında:** Grok (xAI), Kimi (Moonshot AI), Ollama (yerel modeller), Perplexity ve Meta Llama.
+
+### Hazır kurulum promptları
+
+Kurulumu kullandığın yapay zekâ aracına yaptırmak istersen promptu ona yapıştır. **LLM Bağla** ekranındaki kopyala düğmesi klasör yolunu kendisi doldurur; buradan kopyalarsan `<KLASÖR_YOLU>` yerine indirdiğin klasörü yaz.
+
+<details>
+<summary>Claude için prompt</summary>
+
+```text
+Bilgisayarımdaki yerel AI Studio paneline ("<KLASÖR_YOLU>") seni (Claude) bağlamak istiyorum.
+Güvenlik kuralları: Sohbette benden API anahtarı veya parola isteme, uzaktan betik indirme ve onayım olmadan dosya değiştirme.
+Lütfen sırayla şunları yap:
+1. "<KLASÖR_YOLU>" klasöründe `python3 studio.py --doctor --json` komutunu (Windows'ta `python3` yerine `python`) çalıştırıp Python, işletim sistemi ve CLI durumunu oku.
+2. `claude` CLI kurulu ve oturumum açıksa bana bildir. Oturum kapalıysa `claude auth login` adımını kendim tamamlamam için yol göster. API anahtarı kullanacaksam onu sohbete değil yalnızca http://127.0.0.1:8765/#kurulum ekranına girmemi söyle.
+3. Teşhiste sunucu kapalı görünüyorsa aynı klasörde `python3 studio.py --open` ile paneli başlat.
+4. http://127.0.0.1:8765/#kurulum ekranında Claude kartında "Test Et" ve "Bağla ve Etkinleştir" düğmelerine basmam için bana yol göster, sonra durumu kısaca özetle.
+```
+
+</details>
+
+<details>
+<summary>Codex için prompt</summary>
+
+```text
+Bilgisayarımdaki yerel AI Studio paneline ("<KLASÖR_YOLU>") seni (Codex / GPT) bağlamak istiyorum.
+Güvenlik kuralları: Sohbette benden API anahtarı veya parola isteme, uzaktan betik indirme ve onayım olmadan dosya değiştirme.
+Lütfen sırayla şunları yap:
+1. "<KLASÖR_YOLU>" klasöründe `python3 studio.py --doctor --json` komutunu (Windows'ta `python3` yerine `python`) çalıştırıp Python, işletim sistemi ve CLI durumunu oku.
+2. `codex login status` ile CLI oturumumu kontrol et. Giriş yapılmamışsa `codex login` adımını kendim tamamlamam için yol göster. API anahtarı kullanacaksam onu sohbete değil yalnızca http://127.0.0.1:8765/#kurulum ekranına girmemi söyle.
+3. Teşhiste sunucu kapalı görünüyorsa aynı klasörde `python3 studio.py --open` ile paneli başlat.
+4. http://127.0.0.1:8765/#kurulum ekranında Codex kartında "Test Et" ve "Bağla ve Etkinleştir" düğmelerine basmam için bana yol göster, sonra durumu kısaca özetle.
+```
+
+</details>
+
+<details>
+<summary>Gemini için prompt</summary>
+
+```text
+Bilgisayarımdaki yerel AI Studio paneline ("<KLASÖR_YOLU>") seni (Gemini) bağlamak istiyorum.
+Güvenlik kuralları: Sohbette benden API anahtarı veya parola isteme, uzaktan betik indirme ve onayım olmadan dosya değiştirme.
+Lütfen sırayla şunları yap:
+1. "<KLASÖR_YOLU>" klasöründe `python3 studio.py --doctor --json` komutunu (Windows'ta `python3` yerine `python`) çalıştırıp Python, işletim sistemi ve CLI durumunu oku.
+2. `agy` (Antigravity CLI) kuruluysa `agy models` ile oturumumu kontrol et. Oturum kapalıysa `agy login` adımını kendim tamamlamam için yol göster. API anahtarı kullanacaksam onu sohbete değil yalnızca http://127.0.0.1:8765/#kurulum ekranına girmemi söyle.
+3. Teşhiste sunucu kapalı görünüyorsa aynı klasörde `python3 studio.py --open` ile paneli başlat.
+4. http://127.0.0.1:8765/#kurulum ekranında Gemini kartında "Test Et" ve "Bağla ve Etkinleştir" düğmelerine basmam için bana yol göster, sonra durumu kısaca özetle.
+```
+
+</details>
+
+## Verilerin nerede?
+
+Ayarlar, konuşmalar ve anahtarlar kod klasörüne girmez; ev klasöründeki `.ai-studio-public` içinde durur. Başka bir yer seçmek için `AI_STUDIO_HOME` ortam değişkenini ayarla. Ayrıntılar: [SECURITY.md](SECURITY.md).
+
+## Testler
+
+```bash
+python test_public_clean.py -v
+python test_runtime_and_providers.py -v
+```
+
+Aynı testler GitHub Actions üzerinde Windows, macOS ve Ubuntu'da çalışır.
+
+## Lisans
+
+Ticari olmayan kullanım [PolyForm Noncommercial 1.0.0](LICENSE) ile ücretsizdir. Satış, SaaS veya başka ticari kullanım için telif sahibinden ayrı bir ticari lisans gerekir. PolyForm Noncommercial, OSI tanımıyla "açık kaynak" değil, kaynağı görülebilir bir lisanstır.
