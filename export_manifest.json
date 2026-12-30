@@ -8,8 +8,8 @@
       "bytes": 138
     },
     ".github/workflows/app.yml": {
-      "sha256": "b2bfd9c28f49c41a3d2094f6b582c777cbf891167c5d95f4c5b7cd5b2bc3cdf5",
-      "bytes": 2098
+      "sha256": "7e5cf2b913f266d57e282ca38cbf2026a5ec94ee307fd45c1a80c61527e8dd3d",
+      "bytes": 2644
     },
     ".github/workflows/test.yml": {
       "sha256": "c8b3ca6c5a8d8385ec9caef4a8643327cdc7882b074a28decf89edb60ef143ca",
@@ -36,8 +36,8 @@
       "bytes": 5744
     },
     "README.md": {
-      "sha256": "8a3dcb7744499a9fb36ecd3bf489510a445681475f6d79e5eb6082a06876c89f",
-      "bytes": 12075
+      "sha256": "06775a61df1cf1b26cd2749aee1139e3f55769aa0de905d03c3ce0e0d95e0aae",
+      "bytes": 12315
     },
     "SECURITY.md": {
       "sha256": "c5e44df1d1759bad0ed4d65c44140a1f026e73c9ff8171de9a12ca559961da79",

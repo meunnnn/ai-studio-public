@@ -16,15 +16,15 @@
 
 ## Uygulama olarak indir (Python gerekmez)
 
-[Son sürüm](../../releases/latest) sayfasından bilgisayarına uygun dosyayı indir. AI Studio kendi penceresinde açılır.
+Bilgisayarına uygun dosyaya tıkla, indirme hemen başlar. AI Studio kendi penceresinde açılır.
 
-| Bilgisayar | Dosya |
+| Bilgisayar | İndir |
 |---|---|
-| Windows 10/11 | `AI-Studio-Windows.exe` |
-| Mac, M serisi işlemci | `AI-Studio-Mac-Apple-Silicon.dmg` |
-| Mac, Intel işlemci | `AI-Studio-Mac-Intel.dmg` |
+| Windows 10/11 | [AI-Studio-Windows.exe](../../releases/latest/download/AI-Studio-Windows.exe) |
+| Mac, M serisi işlemci | [AI-Studio-Mac-Apple-Silicon.dmg](../../releases/latest/download/AI-Studio-Mac-Apple-Silicon.dmg) |
+| Mac, Intel işlemci | [AI-Studio-Mac-Intel.dmg](../../releases/latest/download/AI-Studio-Mac-Intel.dmg) |
 
-Mac'inin işlemcisi **Apple menüsü > Bu Mac Hakkında** ekranında yazar.
+Sürüm sayfasındaki "Source code" dosyaları uygulama değil, kaynak koddur. Mac'inin işlemcisi **Apple menüsü > Bu Mac Hakkında** ekranında yazar.
 
 Uygulama henüz imzalı olmadığı için ilk açılışta uyarı çıkar. Yalnızca bu sayfadan indirdiğin dosyaya izin ver:
 
@@ -35,9 +35,9 @@ Claude, Codex veya Gemini bağlantısı uygulamanın içinde gelmez; aşağıdak
 
 ### Güncelleme ve önceki sürüme dönme
 
-Yeni sürüm çıkınca sağ üst köşede küçük bir simge belirir. Üstüne gelince yenilikleri görürsün; indirip indirmemek sana kalır. Yalnızca "zorunlu" işaretli sürümler devam etmeden önce güncelleme ister.
+Yeni sürüm çıkınca sol altta, Ayarlar'ın yanında küçük bir simge belirir. Üstüne gelince yenilikleri görürsün; indirip indirmemek sana kalır. Yalnızca "zorunlu" işaretli sürümler devam etmeden önce güncelleme ister.
 
-Bir sürüm sorun çıkarırsa **Yardım → Sürüm seç** ekranından öncekine dön. Uygulama paketi indirir, SHA-256 özetini doğrular, bir kez dener ve ancak çalışırsa eskisinin yerine koyar. Uygulama hiç açılmıyorsa eski paketi [sürümler sayfasından](../../releases) elle indir. Projelerin ve konuşmaların uygulamadan ayrı durduğu için silinmez.
+Bir sürüm sorun çıkarırsa **Ayarlar → Sürüm seç** ekranından öncekine dön. Uygulama paketi indirir, SHA-256 özetini doğrular, bir kez dener ve ancak çalışırsa eskisinin yerine koyar. Uygulama hiç açılmıyorsa eski paketi [sürümler sayfasından](../../releases) elle indir. Projelerin ve konuşmaların uygulamadan ayrı durduğu için silinmez.
 
 Kaynaktan çalışan panel aynı bildirimi gösterir ama kendini değiştirmez; yeni kodu indirme sayfasından veya `git pull` ile alırsın.
 

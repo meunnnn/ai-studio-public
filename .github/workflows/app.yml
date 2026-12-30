@@ -4,6 +4,10 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Dosyaları eklenecek sürüm (ör. v1.0.0). Boşsa yalnızca derlenir.'
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -22,6 +26,8 @@ jobs:
       AI_STUDIO_SCREENSHOT: ${{ github.workspace }}/ekran.png
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
@@ -36,7 +42,7 @@ jobs:
             dist/*.dmg
             ekran.png
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -45,6 +51,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: kaynak
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
@@ -56,13 +63,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cd paket
           sha256sum *.exe *.dmg | tee SHA256.txt
-          python3 ../kaynak/updates.py --notes "$GITHUB_REF_NAME" > not.md
+          # Sürüm GitHub sayfasından elle açılmışsa metnine dokunulmaz, yalnızca dosyalar eklenir
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" *.exe *.dmg SHA256.txt --clobber
+            exit 0
+          fi
+          python3 ../kaynak/updates.py --notes "$TAG" > not.md
           printf '%s\n' '' '---' '' \
             '- **Windows:** `AI-Studio-Windows.exe`' \
             '- **Mac (M serisi işlemci):** `AI-Studio-Mac-Apple-Silicon.dmg`' \
             '- **Mac (Intel işlemci):** `AI-Studio-Mac-Intel.dmg`' '' \
             'Python gerekmez. Uygulama imzalı değildir, ilk açılışta uyarı çıkar. İzin adımları README dosyasında.' >> not.md
-          gh release create "$GITHUB_REF_NAME" *.exe *.dmg SHA256.txt --title "AI Studio $GITHUB_REF_NAME" --notes-file not.md
+          gh release create "$TAG" *.exe *.dmg SHA256.txt --title "AI Studio $TAG" --notes-file not.md
