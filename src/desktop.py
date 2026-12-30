@@ -112,6 +112,7 @@ def self_test(window, target: str) -> None:
     """Derlenen paketin gerçekten açıldığını kanıtlar: pencere, panel, sunucu ve CLI teşhisi."""
     out: dict = {'ok': False}
     try:
+        window.events.loaded.wait(120)  # pywebview kendi başına en çok 20 saniye bekler, yoğun bilgisayarda ilk açılış uzun sürebilir
         for _ in range(60):
             out['title'] = run_js(window, "document.querySelector('.setup-hero h1')?.textContent||''")
             if out['title']:
