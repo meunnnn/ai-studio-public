@@ -2,9 +2,11 @@
 
 **Claude**, **Codex (GPT)** ve **Gemini** modellerini kendi bilgisayarında, aynı proje ve ortak ekip hafızası üzerinde birlikte çalıştıran yerel panel.
 
-- **Üyelik yok, sunucu yok:** Panel yalnızca kendi bilgisayarında (`127.0.0.1`) çalışır. İnternete iki durumda çıkılır: senin bağladığın yapay zekâ sağlayıcısına istek gönderirken ve yeni sürüm var mı diye GitHub'a bakarken. Sürüm denetiminde sana ait hiçbir bilgi gönderilmez; **Ayarlar** menüsünden kapatabilirsin.
+- **Üyelik yok, sunucu yok:** Panel yalnızca kendi bilgisayarında (`127.0.0.1`) çalışır. İnternete üç durumda çıkılır: senin bağladığın yapay zekâ sağlayıcısına istek gönderirken, yeni sürüm var mı diye GitHub'a bakarken ve sen istersen ek paket indirirken. Sürüm denetiminde sana ait hiçbir bilgi gönderilmez; **Ayarlar** menüsünden kapatabilirsin.
 - **Kendi LLM'ini bağla:** Var olan CLI aboneliğini (`claude`, `codex`, `agy`) veya kendi API anahtarını kullan. Tek modelle de üç modelle de çalışır.
 - **Onaysız dosya değişmez:** Ajanlar kod klasörünün kopyasında çalışır. Farkı görüp onaylamadan gerçek dosyaların değişmez.
+- **Öneriler:** İşler sayfasındaki **Öneriler** sekmesinde **Şimdi araştır** dersen bağlı ajanlardan biri kodunu okuyup geliştirme önerir; kodda kanıtı bulunmayan öneri gösterilmez. Kendiliğinden günlük araştırma kapalı gelir, çünkü senin kotanı kullanır.
+- **Sesle yazma:** Mikrofon düğmesi sesini bu bilgisayarda yazıya çevirir. İlk kullanımda sorar ve yaklaşık 600 MB'lık modeli bir kez indirir. Mac'te önce Terminal'de `brew install whisper-cpp` gerekir.
 - **Ortak ekip defteri:** Bir modelin aldığı karar (`KARAR:`), bulduğu hata (`BULGU:`) veya itirazı (`İTİRAZ:`) diğer modellerin sonraki istemlerine eklenir.
 
 ## Uygulama olarak indir (Python gerekmez)

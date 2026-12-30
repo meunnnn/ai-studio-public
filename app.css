@@ -243,6 +243,12 @@ textarea:not(#draft){width:100%;border-radius:10px;border:1px solid var(--line);
 .proof .inner{padding:4px 0 12px 27px;font-size:15px}
 .plainlist{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;overflow-wrap:anywhere}
 .tick{width:19px;height:19px;flex:none;margin:0;accent-color:var(--ink)}
+/* ses ve öneriler */
+#voice{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mut)}
+#level{width:84px;height:6px;border-radius:3px;background:var(--bg);overflow:hidden}
+#level b{display:block;height:100%;width:0;background:var(--Claude)}
+#mic[aria-pressed=true]{background:var(--Claude);color:var(--bg)}
+.ideahead{margin-bottom:22px}.idea{padding:18px 20px;gap:10px}.idea h2{font-size:17px;font-weight:600;line-height:1.35}
 /* günlük */
 .rec{border-bottom:1px solid var(--line)}
 .rec>summary{display:grid;grid-template-columns:130px 90px minmax(0,1fr);gap:12px;padding:10px 4px;color:var(--ink);list-style:none}

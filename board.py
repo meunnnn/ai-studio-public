@@ -48,6 +48,8 @@ def build(items):
     plans = {}
     jobs_map = {}
     props = {}
+    ideas = {}
+    tours = {}
 
     def talk(t):
         return threads.setdefault(t, dict(name='', by='', group='', closed=False, task=False))
@@ -81,7 +83,7 @@ def build(items):
                     x[k] = e[k]
         elif kind == 'görev':
             todos[e['id']] = {
-                **{k: e.get(k, '') for k in ('id', 'project', 'text', 'agent', 'plan')},
+                **{k: e.get(k, '') for k in ('id', 'project', 'text', 'agent', 'plan', 'idea')},
                 'thread': e.get('talk', ''),
                 'title': e['label'],
                 'no': e.get('no', 0),
@@ -93,6 +95,13 @@ def build(items):
             }
         elif kind == 'görev-durum' and e['on'] in todos:
             todos[e['on']]['state'] = e['state']
+        elif kind == 'fikir':
+            ideas[e['id']] = {**{k: e.get(k, '') for k in ('id', 'project', 'why', 'gain', 'size', 'file', 'line', 'quote')},
+                              'title': e['label'], 'at': e['at'], 'who': e['who'], 'state': 'yeni', 'until': 0}
+        elif kind == 'fikir-tur':
+            tours[e['project']] = dict(at=e['at'], text=e['body'], count=e.get('count', 0), failed=bool(e.get('failed')))
+        elif kind == 'fikir-durum' and e['on'] in ideas:
+            ideas[e['on']].update(state=e['state'], until=e.get('until', 0))
         elif kind == 'plan':
             for x in plans.values():
                 if x['thread'] == t and x['state'] == 'öneri':
@@ -135,7 +144,7 @@ def build(items):
     for x in todos.values():
         if x['run'] in runs and x['state'] not in ('atlandı', 'kapandı'):
             x['state'] = state(x['run'])
-    return dict(threads=threads, todos=list(todos.values()), plans=list(plans.values()), ideas=[], tours={})
+    return dict(threads=threads, todos=list(todos.values()), plans=list(plans.values()), ideas=list(ideas.values()), tours=tours)
 
 
 def todo(key):
@@ -332,6 +341,15 @@ def act(x):
                 raise ValueError('Konuşma bulunamadı')
             key = add(p, x.get('title'), x['text'], x.get('agent') or TEAM, talk=thread, **({'via': via} if via else {}), **hush(secret(thread)))
             return start(key) if x.get('start') else key
+        if what == 'fikir':
+            y = next((y for y in view()['ideas'] if y['id'] == x['id'] and y['state'] in ('yeni', 'sonra')), None)
+            titles = {'görev': 'Öneri göreve çevrildi', 'sonra': 'Öneri ertelendi', 'istemiyorum': 'Öneri istenmedi'}
+            if not y or x.get('choice') not in titles:
+                raise ValueError('İşlem artık geçerli değil')
+            say('fikir-durum', titles[x['choice']], on=y['id'], state=x['choice'], **({'until': time.time() + 7 * 86400} if x['choice'] == 'sonra' else {}))
+            if x['choice'] != 'görev':
+                return y['id']
+            return add(p, y['title'], f"{y['title']}\n{y['why']}\nBeklenen fayda: {y['gain']}\nİlgili yer: {y['file']}:{y['line']}", x.get('agent') or TEAM, idea=y['id'])
         if what == 'başlat':
             return start(x['id'])
         if what in ('atla', 'kapat'):

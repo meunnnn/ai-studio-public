@@ -678,6 +678,96 @@ class HardeningTests(unittest.TestCase):
             self.assertTrue(self.install(updates, '0.9.0', **ok), 'Önceki sürüme dönüş')
             self.assertEqual(app.read_bytes(), b'onceki')
 
+    # ---- ek paketler, sesle yazma, öneriler ----
+    def test_kit_accepts_only_verified_files(self):
+        import hashlib, io, zipfile
+        import kit
+        box = io.BytesIO()
+        with zipfile.ZipFile(box, 'w') as z:
+            z.writestr('Release/../../../kacak.txt', b'x')
+            z.writestr('Release/arac.exe', b'arac')
+        with self.release_server():
+            self.files.update({'/model': b'model', '/arac': box.getvalue()})
+            base = f'http://127.0.0.1:{self.port}'
+            item = lambda path, data: (base + path, hashlib.sha256(data).hexdigest(), len(data))
+            kit.state['ses'] = {}
+            with mock.patch.object(kit, 'files', return_value={'ses/model.bin': (base + '/model', '0' * 64, 5)}):
+                kit._run('ses')
+            self.assertIn('doğrulanamadı', kit.state['ses']['error'])
+            self.assertEqual([p for p in kit.home().rglob('*') if p.is_file()], [])
+            need = {'ses/model.bin': item('/model', b'model'), 'ses/whisper.zip': item('/arac', box.getvalue())}
+            with mock.patch.object(kit, 'files', return_value=need):
+                kit._run('ses')
+            self.assertEqual(kit.state['ses'], {'busy': False, 'percent': 100, 'error': ''})
+            kit.state.clear()
+        self.assertEqual((kit.home() / 'ses/whisper/arac.exe').read_bytes(), b'arac')
+        self.assertEqual([p.parent.name for p in self.tmp.rglob('kacak.txt')], ['whisper'], 'Arşiv klasör dışına yazamaz')
+        with self.assertRaises(ValueError):
+            kit.start('baska')
+
+    def test_speech_rejects_bad_audio_and_skips_silence(self):
+        import io, wave
+        import speech
+
+        def sound(level, rate=16000, seconds=1):
+            box = io.BytesIO()
+            with wave.open(box, 'wb') as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(rate)
+                w.writeframes(int(level).to_bytes(2, 'little') * (rate * seconds))
+            return box.getvalue()
+        with self.assertRaisesRegex(ValueError, 'kurulu değil'):
+            speech.write(sound(5000))
+        ran = mock.Mock(return_value=mock.Mock(returncode=0, stdout=' Düğmeyi\n büyüt '.encode()))
+        with (mock.patch.object(speech, 'ready', return_value=True), mock.patch.object(speech, 'program', return_value=sys.executable),
+              mock.patch.object(speech.subprocess, 'run', ran)):
+            for bad in (b'bozuk', sound(5000, 8000), sound(5000)[:-2000]):
+                with self.assertRaises(ValueError):
+                    speech.write(bad)
+            self.assertEqual(speech.write(sound(0)), '')
+            ran.assert_not_called()
+            self.assertEqual(speech.write(sound(5000)), 'Düğmeyi büyüt')
+            ran.return_value.stdout = 'Altyazı M.K.'.encode()
+            self.assertEqual(speech.write(sound(5000)), '')
+
+    def test_ideas_need_proof_and_stay_off_by_default(self):
+        import board, config, ideas, jobs, project
+        config.add_project('Deneme')
+        code = self.tmp / 'kod'
+        code.mkdir()
+        line = "const baslik = 'Kaydet düğmesi çok küçük';"
+        (code / 'ekran.js').write_text('\n' * 210 + line + '\n', 'utf8')
+        one = dict(baslik='Kaydet düğmesini büyüt', sorun='Düğmeye basmak zor', fayda='Daha az hata', boy='küçük',
+                   dosya='ekran.js', satir=1, alinti=line)
+        answer = 'Buyur: ' + json.dumps({'oneriler': [one, {**one, 'baslik': 'Menüyü sadeleştir', 'sorun': 'Menü karışık', 'alinti': 'kodda olmayan satır'},
+                                                     {'baslik': 'eksik'}]})
+        sent = {}
+
+        def reply(j, who, prompt, *rest):
+            sent.update(prompt=prompt, who=who)
+            return answer, ''
+        with (mock.patch.object(project, 'source', return_value=code), mock.patch.object(jobs, 'request', reply)):
+            self.assertIsNone(ideas.due(), 'Kendiliğinden araştırma kullanıcı açmadan başlamaz')
+            ideas.gate.acquire()
+            ideas.tour('Deneme', 'Claude')
+            self.assertIn('211| ' + line, sent['prompt'])
+            got = board.view()['ideas']
+            self.assertEqual([(x['title'], x['line'], x['state']) for x in got], [('Kaydet düğmesini büyüt', 211, 'yeni')])
+            ideas.gate.acquire()
+            ideas.tour('Deneme', 'Claude')
+            self.assertEqual(len(board.view()['ideas']), 1, 'Aynı öneri ikinci kez gelmez')
+            act = lambda choice: board.act({'action': 'fikir', 'project': 'Deneme', 'id': got[0]['id'], 'choice': choice})
+            act('sonra')
+            todo = act('görev')
+            task = next(x for x in board.view()['todos'] if x['id'] == todo)
+            self.assertIn('ekran.js:211', task['text'])
+            with self.assertRaises(ValueError):
+                act('istemiyorum')
+        self.assertFalse(ideas.gate.locked())
+        config.switch('auto_ideas', True)
+        self.assertTrue(config.load()['auto_ideas'])
+
     def test_readme_prompts_match_the_app(self):
         import providers
         readme = (ROOT / 'README.md').read_text('utf8')

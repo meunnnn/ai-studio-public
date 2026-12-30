@@ -15,6 +15,7 @@ const ICON={
  board:'M4 4h5v16H4zM15 4h5v10h-5z',
  check:'M5 12.5l4.5 4.5L19 7.5',
  plus:'M12 5v14M5 12h14',
+ mic:'M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v3',
  up:'M12 19V5M6 11l6-6 6 6',
  file:'M6 3h8l4 4v14H6zM14 3v4h4',
  play:'M8 5l11 7-11 7z',
@@ -225,7 +226,7 @@ function menu(btn,pop,fill){
  pop.addEventListener('keydown',e=>{if(!['ArrowDown','ArrowUp'].includes(e.key))return;e.preventDefault();const a=[...pop.querySelectorAll('button:not(:disabled),a')],k=a.indexOf(document.activeElement);a.at((k+(e.key==='ArrowDown'?1:-1)+a.length)%a.length).focus()});
  menus.push(M);M.btn=btn;M.pop=pop;return M}
 document.addEventListener('pointerdown',e=>{for(const m of menus)if(!m.pop.contains(e.target)&&!m.btn.contains(e.target))m.close();if(card&&!card.contains(e.target)&&!e.target.closest('.agent'))hideCard()});
-document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;const m=menus.find(m=>!m.pop.hidden);if(m){m.close();m.btn.focus()}else if(card){const a=$('agent-'+cardFor);hideCard();a.focus()}else if($('rail').classList.contains('open')){rail(false);$('openRail').focus()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;const m=menus.find(m=>!m.pop.hidden);if(m){m.close();m.btn.focus()}else if(voice)stopVoice(true);else if(card){const a=$('agent-'+cardFor);hideCard();a.focus()}else if($('rail').classList.contains('open')){rail(false);$('openRail').focus()}});
 const entry=(icon,label,fn,note,more={})=>h('button',{type:'button',class:'item',onclick:fn,...more},icon&&ic(icon),h('span',{},label,note&&h('small',{text:note})));
 function rail(on){$('rail').classList.toggle('open',on);$('shade').hidden=!on;$('openRail').setAttribute('aria-expanded',on);$('main').inert=$('topbar').inert=on;if(on)$('rail').querySelector('button').focus()}
 matchMedia('(min-width:821px)').addEventListener('change',e=>{if(e.matches)rail(false)});
@@ -270,6 +271,7 @@ function route(){
  if(s==='kurulum'||(data?.setup?.needsOnboarding&&!id)){S.view='kurulum'}
  else if(id&&jobs.has(id)){const j=jobs.get(id);setProject(j.project);S.view='sohbet';enter(j.thread)}
  else if(s==='kararlar'){S.view='isler';S.tab='defter'}
+ else if(s==='oneriler'){S.view='isler';S.tab='fikir'}
  else if(['isler','onaylar','gunluk'].includes(s)){S.view=s;if(s==='isler')S.tab='akis'}
  else{S.view='sohbet';if((s==='yeni'||!s)&&S.thread)enter('')}
  draw();if(S.view==='sohbet')$('scroll').scrollTop=$('scroll').scrollHeight;else if(was!==S.view+S.tab)$('v-'+S.view).scrollTop=0}
@@ -281,7 +283,7 @@ function enter(t){
  S.mode=Math.max(0,MODES.findIndex(m=>m[0]===j.mode));if(S.mode===4)S.mode=3;if(!['Autopilot','Hedef'].includes(j.mode))for(const n of AGENTS)S.people[n]=j.people.includes(n);
  setSource(-1);S.file=''}
 function setProject(p){
- if(!p||p===S.project)return;saveDraft();S.project=p;keep.set('project',p);S.thread='';S.file='';S.source=-1;S.pick='';S.edit=0;$('draft').value=drafts[p]||'';grow();strip();readBook()}
+ if(!p||p===S.project)return;stopVoice();saveDraft();S.project=p;keep.set('project',p);S.thread='';S.file='';S.source=-1;S.pick='';S.edit=0;$('draft').value=drafts[p]||'';grow();strip();readBook()}
 function newTalk(text){
  if(data?.setup?.needsOnboarding){go('#kurulum');return toast('Önce en az bir LLM bağla ve proje oluştur.')}
  S.source=-1;S.file='';enter('');if(text!==undefined){$('draft').value=text;saveDraft();grow()}S.view='sohbet';draw();rail(false);go('#yeni');$('draft').focus()}
@@ -639,6 +641,8 @@ function drawComposer(){
  const need=S.mode===1||S.mode===2||S.mode===3?2:1,stop=!!busy;
  const enough=S.mode===3?enabled.length>=2:S.mode===4?enabled.length>=1:who.length>=need;
  if(changed('send',stop)){put('send',ic(stop?'stop':'up'));$('send').setAttribute('aria-label',stop?'Süren işi durdur':'Gönder')}
+ if(changed('mic',!!voice))put('mic',ic(voice?'stop':'mic'));$('mic').setAttribute('aria-pressed',String(!!voice));
+ if($('kitBox')&&changed('kit',JSON.stringify(data.kit)))put('kitBody',kitBody());
  $('send').disabled=S.sending||!stop&&(pend||!enough);
  if(!hinted){const n=$('draft').value.length;
   $('hint').className='';$('hint').textContent=stop?'Bu konuşmada iş sürüyor.':pend?'Dosyalar hazırlanıyor…':!enough?(need===2?'Bu mod en az 2 bağlı LLM ister (LLM Bağla menüsünden ekleyebilirsin).':'En az bir bağlı ajan seç.'):n>3000?n+' / 3500 karakter':code?'Değişiklikler önce onayına gelir; onayın olmadan gerçek kod değişmez.':''}}
@@ -647,7 +651,7 @@ function hintText(t,bad){clearTimeout(hintTimer);hinted=!!t;$('hint').textConten
 function setSource(i){S.source=i;if(jobs.get(data.events[i]?.job)?.start.share===false)S.share=false;draw()}
 function grow(){const d=$('draft');d.style.height='auto';d.style.height=Math.max(32,d.scrollHeight)+'px'}
 function saveDraft(){if(S.project){drafts[S.project]=$('draft').value;keep.set('drafts',drafts)}}
-const unsaved=()=>!!$('draft').value.trim()||!!$('newRule')?.value.trim()||S.edit>0||Object.values(attached).some(l=>l.length);
+const unsaved=()=>!!$('draft').value.trim()||!!$('newRule')?.value.trim()||S.edit>0||Object.values(attached).some(l=>l.length)||!!voice;
 async function files(){if(!S.project)return null;try{const r=await fetch('/files?project='+encodeURIComponent(S.project)),list=await r.json();return r.ok&&Array.isArray(list)?list:null}catch{return null}}
 
 async function send(isNote){
@@ -715,14 +719,55 @@ async function addFiles(fileList){
 $('pick').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
 addEventListener('paste',e=>{const f=[...e.clipboardData?.files||[]];if(f.length&&S.view==='sohbet'){e.preventDefault();addFiles(f)}});
 
+/* ---- sesle yazma: kayıt bu bilgisayardaki sunucuda metne çevrilir ---- */
+let voice=null,queue=Promise.resolve(),turning=0;
+function wav(parts){
+ const n=parts.reduce((s,p)=>s+p.length,0),b=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));
+ w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,16000,true);b.setUint32(28,32000,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true);
+ let o=44;for(const p of parts)for(const v of p){b.setInt16(o,Math.max(-1,Math.min(1,v))*32767,true);o+=2}return b.buffer}
+function voiceBar(){
+ $('voice').hidden=!voice&&!turning;if($('voice').hidden)return;
+ if(changed('voice',[!!voice,!!turning]))put('voice',voice&&h('span',{id:'level'},h('b')),h('span',{id:'voiceText'}),voice&&button('Vazgeç',()=>stopVoice(true)));
+ $('voiceText').textContent=voice?'Dinliyorum · '+Math.floor((Date.now()-voice.at)/1000)+' sn'+(turning?' · yazıya çevriliyor':'')+' · bitince mikrofona bas':'Yazıya çevriliyor…'}
+function insert(t){const d=$('draft'),i=d.selectionEnd,before=d.value.slice(0,i);d.setRangeText((before&&!/\s$/.test(before)?' ':'')+t,i,i,'end');grow();saveDraft();drawComposer()}
+function cutVoice(v){
+ if(!v.parts.length)return;const parts=v.parts,spoke=v.spoke,project=v.project;v.parts=[];v.size=0;v.quiet=0;v.spoke=false;if(!spoke)return;
+ turning++;queue=queue.then(async()=>{try{if(v.dropped)return;const t=await post('speech',wav(parts),true);if(t&&!v.dropped){v.wrote=true;if(S.project===project)insert(t);else later(project,t)}}catch(e){hintText(e.message,true)}finally{turning--;if(!voice&&!turning&&!v.wrote&&!v.dropped)hintText('Konuşma duyulmadı. Mikrofonu kontrol edip yeniden dene.',true);last.voice='';voiceBar()}})}
+async function startVoice(){
+ if(!data.speech)return voiceSetup();
+ let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ catch(e){return hintText(e.name==='NotAllowedError'?'Mikrofon izni verilmedi. Tarayıcının veya sistemin mikrofon izinlerini kontrol et.':'Mikrofon bulunamadı.',true)}
+ const ctx=new AudioContext({sampleRate:16000}),node=ctx.createScriptProcessor(4096,1,1),v=voice={stream,ctx,node,parts:[],size:0,quiet:0,spoke:false,floor:.01,at:Date.now(),project:S.project,wrote:false,dropped:false};
+ node.onaudioprocess=e=>{
+  if(voice!==v)return;const s=new Float32Array(e.inputBuffer.getChannelData(0)),rms=Math.sqrt(s.reduce((t,x)=>t+x*x,0)/s.length);
+  v.floor=Math.min(.02,rms<v.floor?rms:v.floor*1.02+.00001);const loud=rms>Math.max(.006,v.floor*2.5);
+  v.parts.push(s);v.size+=s.length;v.quiet=loud?0:v.quiet+s.length;if(loud)v.spoke=true;
+  if(!v.spoke&&v.size>16000){v.parts.shift();v.size-=s.length} // Baştaki sessizlik birikmez
+  const b=$('level')?.firstChild;if(b)b.style.width=Math.min(100,rms*700)+'%';voiceBar();
+  if(v.spoke&&(v.size>16000*4&&v.quiet>16000*.7||v.size>16000*24))cutVoice(v);
+  if(Date.now()-v.at>600000)stopVoice()};
+ ctx.createMediaStreamSource(stream).connect(node);node.connect(ctx.destination);voiceBar();draw();$('draft').focus()}
+function stopVoice(drop){const v=voice;if(!v)return;voice=null;v.stream.getTracks().forEach(t=>t.stop());v.node.disconnect();v.ctx.close();
+ if(drop)v.dropped=true;else if(v.spoke)cutVoice(v);else if(!turning&&!v.wrote)hintText('Konuşma duyulmadı. Mikrofonu kontrol edip yeniden dene.',true);voiceBar();draw()}
+function later(p,t){const old=drafts[p]||'';drafts[p]=old+(old&&!/\s$/.test(old)?' ':'')+t;keep.set('drafts',drafts)}
+/* Kurulu değilse: ne kadar indirileceği söylenir, kullanıcı isterse indirilir */
+function kitBody(){const k=data.kit.ses;return [
+ k.ready?h('p',{text:'Sesle yazma hazır. Mikrofon düğmesine basıp konuşabilirsin.'}):h('p',{class:'mut',text:'Sesini bu bilgisayarda yazıya çevirir, ses kaydın dışarı gönderilmez. Bir kez '+Math.round(k.size/1e6)+' MB indirilir (Whisper modeli, Hugging Face ve GitHub).'}),
+ !k.ready&&k.need&&h('p',{},'Önce Terminal’de şunu çalıştır: ',h('code',{text:k.need})),
+ k.error&&h('p',{class:'wrong',role:'alert',text:k.error}),
+ h('div',{class:'rowed'},!k.ready&&(k.busy?h('span',{class:'mut',role:'status',text:'İndiriliyor · %'+k.percent}):k.percent!==100&&button(k.error?'Yeniden dene':'İndir ve kur',()=>act('kit',{name:'ses'}),'btn main')),button('Kapat',()=>$('kitBox').close(),'btn'))].filter(Boolean)}
+function voiceSetup(){if($('kitBox'))return;const d=dialog('small','Sesle yazma',h('h2',{text:'Sesle yazma'}),h('div',{id:'kitBody'},kitBody()));d.id='kitBox'}
+let starting=false;
+$('mic').onclick=async()=>{if(voice)return stopVoice();if(starting)return;starting=true;try{await startVoice()}finally{starting=false}};
+
 /* ---- işler & defter ---- */
 const seg=(text,hash,on,n)=>h('button',{type:'button',class:'step',onclick:()=>go(hash),'aria-pressed':String(on)},text,n>0&&h('span',{class:'mut',text:n}));
 function jobsFrame(){
- const n=book().items.filter(x=>alive(x)&&x.type!=='karar').length;
- if(changed('jobsFrame',S.tab)){last.board=last.ledger=last.jobsHead='';put('v-isler',h('div',{id:'jobsHead',class:'rowed'}),h('div',{id:'jobsBody'}));
+ const n=book().items.filter(x=>alive(x)&&x.type!=='karar').length,f=openIdeas().length;
+ if(changed('jobsFrame',S.tab)){last.board=last.ledger=last.ideas=last.jobsHead='';put('v-isler',h('div',{id:'jobsHead',class:'rowed'}),h('div',{id:'jobsBody'}));
   if(S.tab==='defter')put('jobsBody',h('form',{class:'rowed add',onsubmit:async e=>{e.preventDefault();const f=$('newRule'),t=f.value.trim();if(!t||f.disabled||!S.project)return;f.disabled=true;const id=await act('ledger',{project:S.project,action:'karar',text:t});f.disabled=false;if(id){f.value='';toast('Karar deftere yazıldı.')}f.focus()}},
    h('input',{type:'text',id:'newRule',maxlength:400,autocomplete:'off',placeholder:'Ekibin uyacağı bir karar yaz','aria-label':'Yeni karar'}),h('button',{type:'submit',class:'btn main',text:'Karar ekle'})),h('div',{id:'ledgerList'}))}
- if(changed('jobsHead',S.tab+n))put('jobsHead',h('h1',{text:'İşler'}),h('div',{class:'steps grow',role:'group'},seg('Akış','#isler',S.tab==='akis'),seg('Kararlar ve bulgular','#kararlar',S.tab==='defter',n)),h('button',{type:'button',class:'btn main',onclick:()=>newTalk()},ic('plus'),'Yeni iş'))}
+ if(changed('jobsHead',S.tab+n+'.'+f))put('jobsHead',h('h1',{text:'İşler'}),h('div',{class:'steps grow',role:'group'},seg('Akış','#isler',S.tab==='akis'),seg('Kararlar ve bulgular','#kararlar',S.tab==='defter',n),seg('Öneriler','#oneriler',S.tab==='fikir',f)),h('button',{type:'button',class:'btn main',onclick:()=>newTalk()},ic('plus'),'Yeni iş'))}
 const mark=(action,no,more={},project=S.project)=>act('ledger',{project,action,no,...more});
 function undoable(action,x,said){const p=S.project;mark(action,x.no).then(ok=>ok&&toast('#'+x.no+' '+said,'Geri al',()=>mark('aç',x.no,{},p)))}
 function fixIt(x){newTalk('#'+x.no+' numaralı bulguyu düzelt: '+x.text)}
@@ -800,7 +845,7 @@ function talkMenu(btn,t){
 function askText(title,value,label,fn){const f=h('input',{type:'text',maxlength:60,value,'aria-label':label}),d=dialog('small',title,h('h2',{text:title}),h('form',{class:'rowed',style:'margin-top:16px',onsubmit:e=>{e.preventDefault();const v=f.value.trim();if(!v)return;d.close();fn(v)}},f,h('button',{type:'submit',class:'btn main',text:'Kaydet'}),button('Vazgeç',()=>d.close(),'btn')));f.focus()}
 
 function drawBoard(){
- jobsFrame();if(S.tab==='defter')return drawLedger();
+ jobsFrame();if(S.tab==='defter')return drawLedger();if(S.tab==='fikir')return drawIdeas();
  const threads=[...new Set([...jobs.values()].filter(j=>j.project===S.project).map(j=>j.thread))].filter(isTask);
  const live=threads.filter(t=>!meta(t).closed),lanes={wait:[],run:[],you:[],done:[]};for(const t of live)lanes[stage(t)[0]].push(t);
  const todos=mineOnly(board().todos).filter(x=>x.state==='bekliyor'&&!x.plan),plans=waitingPlans();
@@ -810,6 +855,17 @@ function drawBoard(){
   lane('Yapılıyor',lanes.run.map(taskCard),'Şu an çalışan yok.'),
   lane('Bekliyor',[...lanes.wait.map(taskCard),...todos.map(todoCard)],'Sırada iş yok.'),
   lane('Bitti',lanes.done.slice(0,8).map(taskCard),'Biten işler burada görünür.')))}
+
+/* ---- öneriler ---- */
+const openIdeas=()=>mineOnly(board().ideas).filter(x=>x.state==='yeni'||x.state==='sonra'&&x.until*1000<Date.now());
+function drawIdeas(){
+ const list=openIdeas(),later=mineOnly(board().ideas).filter(x=>x.state==='sonra'&&!list.includes(x)),tour=board().tours[S.project],busy=data.digging?.includes(S.project),any=data.digging?.length>0,able=!!data.code?.[S.project],more=S.open.has('sonraki');
+ if(!changed('ideas',JSON.stringify([S.project,list.map(x=>x.id),later.length,more,tour,busy,any,able,data.setup.autoIdeas])))return;
+ const card=x=>h('article',{class:'entry idea'},h('h2',{text:x.title}),h('p',{text:x.why}),h('p',{class:'mut'},h('b',{text:'Faydası: '}),x.gain),h('details',{},h('summary',{text:x.file.split('/').at(-1)+' '+x.line+'. satır · '+x.size+' iş'}),h('pre',{class:'raw',text:x.quote})),
+  h('div',{class:'rowed'},button('Göreve çevir',async()=>{const id=await pano('fikir',{id:x.id,choice:'görev'});if(id)toast('Görev İşler sayfasında, Bekliyor sütununda.','Şimdi başlat',()=>pano('başlat',{id}))},'btn main'),x.state==='yeni'&&button('Sonra',()=>pano('fikir',{id:x.id,choice:'sonra'}).then(ok=>ok&&toast('Bir hafta sonra yeniden gösterilecek.')),'btn'),button('İstemiyorum',()=>pano('fikir',{id:x.id,choice:'istemiyorum'}).then(ok=>ok&&toast('Bu konu bir daha önerilmeyecek.')),'btn')));
+ put('jobsBody',h('div',{class:'rowed ideahead',style:'flex-wrap:wrap'},h('p',{class:'mut grow',role:'status',text:!able?'Öneri için önce projeye kod klasörü bağla.':busy?'Kod okunuyor. Birkaç dakika sürebilir, başka işler bundan etkilenmez.':(tour?'Son araştırma '+stamp(tour.at)+' · '+tour.text+'. ':'')+'Bağlı ajanlardan biri kodu okuyup geliştirme önerir. Hiçbir dosyayı değiştirmez.'}),able&&h('label',{class:'rowed small mut'},h('input',{type:'checkbox',class:'tick',checked:!!data.setup.autoIdeas,onchange:e=>act('settings',{auto_ideas:e.target.checked})}),'Boştayken günde bir kez kendiliğinden baksın'),able&&button(busy?'Araştırılıyor…':'Şimdi araştır',()=>act('ideas',{project:S.project}),'btn',{disabled:any})),
+  list.length?h('div',{class:'board two'},list.map(card)):h('div',{class:'none',text:busy?'Öneriler hazırlanınca burada görünecek.':'Bekleyen öneri yok.'}),
+  later.length>0&&h('div',{class:'lane past'},h('div',{},button((more?'Ertelenenleri gizle':'Ertelenenler')+' · '+later.length,()=>toggle('sonraki'))),more&&h('div',{class:'board two'},later.map(card))))}
 
 /* ---- onaylar ---- */
 const ask=p=>p.pack?'Değişikliği incele':p.file+' dosyasını incele';
@@ -926,6 +982,7 @@ const BAR=[
  ['Ayarlar',x=>[
   entry('plug','LLM Bağla ve Ayarlar',x(()=>go('#kurulum')),activeAgents().length?activeAgents().join(', ')+' bağlı':'Model bağla'),
   entry(data.paused?'play':'pause',data.paused?'Sırayı aç':'Sırayı duraklat',x(()=>act(data.paused?'resume':'pause'))),
+  entry('mic','Sesle yazma',x(voiceSetup),data.kit?.ses.ready?'Kurulu':'Kurulu değil'),
   h('hr'),
   entry(data.update?.auto?'check':'x','Yeni sürümleri kendiliğinden denetle',x(()=>act('updates/auto',{on:!data.update?.auto})),data.update?.auto?'Açık':'Kapalı')]],
  ['Yardım',x=>[

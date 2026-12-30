@@ -10,8 +10,8 @@ from updates import VERSION
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / 'dist'
 PANEL_FILES = ('panel.html', 'app.css', 'app.js', 'LICENSE')
-MODULES = ('autopilot', 'board', 'config', 'crew', 'doctor', 'guard', 'hub', 'jobs', 'ledger', 'platform_runtime',
-           'project', 'providers', 'recall', 'review', 'rounds', 'studio', 'updates')
+MODULES = ('autopilot', 'board', 'config', 'crew', 'doctor', 'guard', 'hub', 'ideas', 'jobs', 'kit', 'ledger', 'platform_runtime',
+           'project', 'providers', 'recall', 'review', 'rounds', 'speech', 'studio', 'updates')
 
 
 def draw_icon(path: Path) -> None:
@@ -69,6 +69,7 @@ def build() -> Path:
         info = app / 'Contents/Info.plist'
         data = plistlib.loads(info.read_bytes())
         data.update(CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION, NSHighResolutionCapable=True,
+                    NSMicrophoneUsageDescription='Sesle yazma için. Ses bu bilgisayarda yazıya çevrilir, dışarı gönderilmez.',
                     NSAppTransportSecurity={'NSAllowsLocalNetworking': True})
         info.write_bytes(plistlib.dumps(data))
         # Info.plist değiştiği için geçici (ad-hoc) imza yenilenir; imzasız uygulama Apple Silicon'da açılmaz.

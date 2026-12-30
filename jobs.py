@@ -317,7 +317,7 @@ def cancel(key: str) -> str:
 
 
 def valid(j: dict) -> bool:
-    return any(x['job'] == j['job'] for x in active())
+    return bool(j.get('solo')) or any(x['job'] == j['job'] for x in active())  # solo: pano araştırması, iş listesinde durmaz
 
 
 live: dict[tuple[str, str], dict] = {}

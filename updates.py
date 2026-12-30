@@ -123,7 +123,7 @@ def worker() -> None:
 
 
 def set_auto(on: bool) -> bool:
-    config.set_check_updates(on)
+    config.switch('check_updates', on)
     if on:
         _wake.set()
     return bool(on)

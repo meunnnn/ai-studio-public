@@ -97,8 +97,9 @@ def snapshot(since: int) -> dict:
     start = since if 0 <= since <= len(items) else 0
     crewed = crew.view()
     projs = jobs.projects()
-    import updates
+    import ideas, kit, updates
     setup_info = config.public_view(D)
+    kits = kit.view()
     return dict(
         events=items[start:],
         start=start,
@@ -113,7 +114,8 @@ def snapshot(since: int) -> dict:
         off=rounds.off(),
         **crewed,
         idle=[j['job'] for j in jobs.active() if jobs.idle(j['job'])],
-        speech=False,
+        kit=kits,
+        speech=kits['ses']['ready'],
         db={'state': 'kapalı'},
         projects=projs,
         setup=setup_info,
@@ -122,7 +124,7 @@ def snapshot(since: int) -> dict:
         adapting=list(project.busy),
         splitting=list(project.splitting),
         shooting=[],
-        digging=[],
+        digging=list(ideas.busy),
         screens=[],
         board=board.view() if start < len(items) or not since else None,
         update=updates.view(),
@@ -247,16 +249,19 @@ class Handler(BaseHTTPRequestHandler):
         import autopilot, board, crew, doctor, jobs, ledger, project, providers, review, rounds
         if self.headers.get('Host') != host or self.headers.get('Origin') != 'http://' + host or self.headers.get('X-Studio') != '1':
             return self.send_error(403)
-        if self.path in ['/upload/image', '/upload/video']:
+        if self.path in ['/upload/image', '/upload/video', '/speech']:
             try:
                 size = int(self.headers['Content-Length'])
                 if self.path == '/upload/video':
                     return self.send(json.dumps({'id': review.keep_video(self.rfile, size)}).encode('utf8'))
                 if not 0 < size <= 10_000_000:
-                    raise ValueError('Görsel en fazla 10 MB olabilir')
+                    raise ValueError('Dosya en fazla 10 MB olabilir')
                 raw = self.rfile.read(size)
                 if len(raw) < size:
                     raise ValueError('Yükleme yarım kaldı')
+                if self.path == '/speech':
+                    import speech
+                    return self.send(json.dumps({'id': speech.write(raw)}).encode('utf8'))
                 return self.send(json.dumps({'id': review.keep_image(raw)}).encode('utf8'))
             except (TypeError, ValueError, OSError) as err:
                 return self.send(json.dumps({'error': str(err)[:200]}).encode('utf8'))
@@ -277,6 +282,7 @@ class Handler(BaseHTTPRequestHandler):
         json_routes = {
             '/job', '/cancel', '/decision', '/effort', '/retry', '/finish',
             '/note', '/link', '/ledger', '/inspect', '/board', '/without',
+            '/ideas', '/kit',
             '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
             '/projects/add', '/projects/remove',
         }
@@ -308,6 +314,14 @@ class Handler(BaseHTTPRequestHandler):
                         x['agent'], mode=x.get('mode'), model=x.get('model'), cli_path=x.get('cli_path'), api_key=x.get('api_key'),
                     )
                     return self.send(json.dumps({'id': res}, ensure_ascii=False).encode('utf8'))
+                if self.path == '/ideas':
+                    import ideas
+                    return self.send(json.dumps({'id': ideas.ask(x['project'])}).encode('utf8'))
+                if self.path == '/kit':
+                    import kit
+                    return self.send(json.dumps({'id': kit.start(str(x['name']))}).encode('utf8'))
+                if self.path == '/settings' and 'auto_ideas' in x:
+                    return self.send(json.dumps({'id': config.switch('auto_ideas', x['auto_ideas'])}).encode('utf8'))
                 if self.path == '/settings':
                     allowed = config.set_paid_failover(bool(x['paid_failover']))
                     record('Kullanıcı', 'Kontrol', 'Ücretli API modeline otomatik devir ' + ('açıldı' if allowed else 'kapatıldı'))
@@ -521,13 +535,13 @@ def prepare() -> Server:
     journal.parent.mkdir(parents=True, exist_ok=True)
     if not journal.exists():
         record('Studio', 'Kurulum', 'AI Studio yerel sunucusu başlatıldı', f'http://{host}/')
-    import crew, jobs, ledger, review, rounds, updates
+    import crew, ideas, jobs, ledger, review, rounds, updates
     rounds.restore()
     jobs.initialize()
     for p in jobs.projects():
         review.status(p)
         safely(ledger.publish, p)
-    for task in (jobs.worker, crew.pulse, updates.worker, updates.sweep):
+    for task in (jobs.worker, crew.pulse, ideas.watch, updates.worker, updates.sweep):
         threading.Thread(target=task, daemon=True).start()
     return server
 

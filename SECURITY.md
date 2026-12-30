@@ -13,7 +13,7 @@ AI Studio, LLM aboneliklerini ve API anahtarlarını üçüncü bir sunucuya ver
 
 ## Nereye veri gider?
 
-Yazdığın mesajlar, eklediğin görseller ve ilgili proje içeriği yalnızca senin bağladığın sağlayıcıya (Anthropic, OpenAI veya Google) gider ve onların koşullarına tabidir. AI Studio telemetri toplamaz.
+Yazdığın mesajlar, eklediğin görseller ve ilgili proje içeriği yalnızca senin bağladığın sağlayıcıya (Anthropic, OpenAI veya Google) gider ve onların koşullarına tabidir. AI Studio telemetri toplamaz. Sesle yazmada ses kaydı bu bilgisayarda işlenir ve hemen silinir. İsteğe bağlı ek paketler yalnızca sen istersen iner; adresleri ve SHA-256 özetleri `kit.py` içinde sabittir, özeti tutmayan dosya kullanılmaz.
 
 Panel, yeni sürüm var mı diye günde iki kez GitHub'ın herkese açık sürüm listesini okur. Bu istekte projelerine, hesabına veya kullanımına ait bilgi yoktur; GitHub her web isteğinde olduğu gibi yalnızca IP adresini görür. **Ayarlar → Yeni sürümleri kendiliğinden denetle** ile kapatılır.
 

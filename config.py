@@ -54,6 +54,7 @@ def _default_config() -> dict:
         'onboarded': False,
         'allow_paid_failover': False,
         'check_updates': True,
+        'auto_ideas': False,
         'projects': [],
         'project_paths': {},
         'providers': {
@@ -79,6 +80,7 @@ def load() -> dict:
                 if isinstance(raw, dict):
                     base['onboarded'] = bool(raw.get('onboarded', False))
                     base['allow_paid_failover'] = bool(raw.get('allow_paid_failover', False))
+                    base['auto_ideas'] = raw.get('auto_ideas') is True
                     base['check_updates'] = raw.get('check_updates') is not False
                     projs = [str(p).strip() for p in (raw.get('projects') or []) if isinstance(p, str) and str(p).strip()]
                     base['projects'] = list(dict.fromkeys(projs))
@@ -275,10 +277,11 @@ def set_paid_failover(allowed: bool) -> bool:
     return bool(allowed)
 
 
-def set_check_updates(on: bool) -> bool:
+def switch(name: str, on: bool) -> bool:
+    """Aç/kapa ayarı: 'check_updates' veya 'auto_ideas'."""
     with _lock:
         cfg = load()
-        cfg['check_updates'] = bool(on)
+        cfg[name] = bool(on)
         save(cfg)
     return bool(on)
 
@@ -365,6 +368,7 @@ def public_view(repo_root: Path | None = None) -> dict:
         'onboarded': cfg['onboarded'] and bool(active_agents()) and bool(cfg['projects']),
         'needsOnboarding': needs_onboarding(),
         'allowPaidFailover': cfg['allow_paid_failover'],
+        'autoIdeas': cfg['auto_ideas'],
         'activeAgents': [n for n in ALL_AGENTS if cfg['providers'][n]['enabled']],
         'allAgents': ALL_AGENTS,
         'projects': cfg['projects'],

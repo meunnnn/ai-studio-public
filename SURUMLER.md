@@ -9,4 +9,5 @@ Güncelleme isteğe bağlıdır. Zorunlu olması için başlığa `zorunlu` yaz:
 - Claude, Codex ve Gemini tek panelde, kendi hesabınla
 - Windows ve Mac için indirilen uygulama
 - Üst menü çubuğu
+- Projen için öneriler ve sesle yazma
 - Yeni sürüm bildirimi, sürüm seçme ve önceki sürüme dönme
