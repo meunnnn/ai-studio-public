@@ -1123,8 +1123,9 @@ const BAR=[
   entry('check','Bağlantı ve ortam denetimi',x(()=>go('#kurulum'))),
   entry('help','Hakkında',x(about))]]
 ];
-if(!TEST){ // Yayındaki görünüm: çubuk yerine tek Ayarlar menüsü
- $('settingsSpot').append($('updateSpot'));put('settings',ic('more',18),h('span',{text:'Ayarlar'}));
+// Sol alttaki Ayarlar menüsü. Testte sıra düğmesiyle alt alta, aynı tasarımda iki düğme
+if(TEST)$('pause').before($('settingsSpot'));else $('settingsSpot').append($('updateSpot'));
+{put('settings',ic('more',16),h('span',{text:'Ayarlar'}));
  menu($('settings'),$('settingsMenu'),M=>{if(!data)return [];const x=fn=>()=>{M.close();fn?.()},[file,,,tools,help]=BAR.map(b=>b[1](x));return [
   entry('log','Günlük',x(()=>go('#gunluk'))),file[4],...tools.slice(2),...help.slice(0,2),help[4],h('hr'),file.at(-1)]})}
 const barMenus=(TEST?BAR:[]).map(([name,fill])=>{
