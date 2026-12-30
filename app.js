@@ -31,6 +31,9 @@ const ICON={
  more:'M6 12h.01M12 12h.01M18 12h.01',
  alert:'M12 5v9M12 18.5h.01',
  dash:'M7 12h10',
+ gift:'M12 4v10M8 10.5l4 4 4-4M5 16v4h14v-4',
+ history:'M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4l3 2',
+ help:'M9 9.5a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.7M12 17.5h.01',
  plug:'M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-5 5 5 5 0 0 1-5-5V7zM12 16v5'
 };
 
@@ -57,7 +60,6 @@ const stamp=t=>day(t)+' '+clock(t);
 const keep=(()=>{let all={};try{all=JSON.parse(localStorage.getItem('studio-public-v1'))||{}}catch{}
  return{get:(k,d)=>all[k]??d,set(k,v){all[k]=v;try{localStorage.setItem('studio-public-v1',JSON.stringify(all))}catch{}}}})();
 
-const EDITION='V1.0 Public';
 let data=null,boot='',version=0,offline=false,newVersion=false,promptsCache={};
 let jobs=new Map(),fresh={},freshKey='';
 const modelLists={},projDraft={name:'',path:''};
@@ -289,7 +291,7 @@ const last={};
 function changed(id,key){key=JSON.stringify(key);if(last[id]===key)return false;last[id]=key;return true}
 function draw(){
  if(!data)return;
- drawRail();drawBanner();
+ drawRail();drawBanner();drawUpdate();
  for(const v of ['sohbet','isler','onaylar','gunluk','kurulum'])$('v-'+v).hidden=S.view!==v;
  if(S.view==='sohbet')drawTalk();
  else if(S.view==='isler')drawBoard();
@@ -322,7 +324,7 @@ function drawRail(){
  for(const n of AGENTS){const a=$('agent-'+n),[t,busy]=status(n);a.classList.toggle('busy',!!busy);a.children[0].classList.toggle('on',!!busy);if(a.children[2].textContent!==t)a.children[2].textContent=t}
  if(changed('dots',JSON.stringify(data.live.map(l=>l.who))))put('topDots',AGENTS.map(n=>dot(n,data.live.some(l=>l.who===n))));
  if(changed('pause',data.paused))put('pause',ic(data.paused?'play':'pause',16),data.paused?'Sırayı aç':'Sırayı duraklat');
- $('link').textContent=offline?'Bağlantı kesildi':'Yerel · '+EDITION}
+ $('link').textContent=offline?'Bağlantı kesildi':'Yerel · V'+(data.update?.version||'')}
 const liveAgent=t=>data.live.find(l=>jobs.get(l.job)?.thread===t)?.who||'Studio';
 
 function drawBanner(){
@@ -882,18 +884,126 @@ async function shutDown(){
  try{await post('shutdown');offline=true;draw();toast('AI Studio kapatıldı. Bu sekmeyi kapatabilirsin.')}catch(e){toast(e.message)}
 }
 
+/* ---- üst menü çubuğu ---- */
+const MAC=/Mac/.test(navigator.platform),KEY=MAC?'⌘':'Ctrl+';
+// Düzen menüsü, menüye tıklanmadan önce yazılan alana uygulanır
+let field=null;document.addEventListener('focusin',e=>{if(e.target.matches('textarea,input[type=text],input[type=search]'))field=e.target});
+function edit(cmd){
+ const f=field?.isConnected?field:null,picked=String(getSelection());if(f&&(cmd!=='copy'||!picked))f.focus();
+ if(cmd==='find'){if(matchMedia('(max-width:820px)').matches)rail(true);else setSide(true);$('findTalk').focus();return $('findTalk').select()}
+ if(cmd==='paste'){if(!f)return toast('Önce yazacağın alana tıkla.');return navigator.clipboard.readText().then(t=>{f.focus();document.execCommand('insertText',false,t)}).catch(()=>toast(KEY+'V ile yapıştırabilirsin.'))}
+ if(!document.execCommand(cmd)&&(cmd==='copy'||cmd==='cut'))toast('Önce bir metin seç.')}
+function setSide(on){keep.set('side',on);document.body.classList.toggle('norail',!on)}
+document.body.classList.toggle('norail',!keep.get('side',true));
+const link=(icon,label,props)=>h('a',{class:'item',...props},ic(icon),h('span',{text:label}));
+const short=(b,k)=>{b.append(h('kbd',{text:k}));return b};
+const BAR=[
+ ['Dosya',x=>[
+  entry('plus','Yeni konuşma',x(()=>newTalk())),
+  entry('board','Yeni proje',x(newProjectDialog)),
+  S.project&&entry('code','Kod klasörü',x(linkCode),data.code?.[S.project]?.path||'Bağlı değil'),
+  h('hr'),
+  link('save','Raporu indir',{href:'/report',download:'Rapor.md',onclick:x()}),
+  S.project&&link('file','İlerleme dosyası',{href:'/progress?project='+encodeURIComponent(S.project),target:'_blank',rel:'noopener',onclick:x()}),
+  h('hr'),
+  entry('stop','AI Studio’yu kapat',x(shutDown))]],
+ ['Düzen',x=>[
+  short(entry(null,'Geri al',x(()=>edit('undo'))),KEY+'Z'),
+  short(entry(null,'Yinele',x(()=>edit('redo'))),MAC?'⇧⌘Z':'Ctrl+Y'),
+  h('hr'),
+  short(entry(null,'Kes',x(()=>edit('cut'))),KEY+'X'),
+  short(entry(null,'Kopyala',x(()=>edit('copy'))),KEY+'C'),
+  short(entry(null,'Yapıştır',x(()=>edit('paste'))),KEY+'V'),
+  short(entry(null,'Tümünü seç',x(()=>edit('selectAll'))),KEY+'A'),
+  h('hr'),
+  entry(null,'Konuşmalarda ara',x(()=>edit('find')))]],
+ ['Görünüm',x=>[
+  ...VIEWS.slice(0,3).map(([k,t,i])=>entry(i,t,x(()=>k==='sohbet'?(S.thread?openThread(S.thread):go('#yeni')):go('#'+k)),null,{'aria-current':S.view===k?'true':null})),
+  entry('log','Günlük',x(()=>go('#gunluk')),null,{'aria-current':S.view==='gunluk'?'true':null}),
+  h('hr'),
+  entry('menu',keep.get('side',true)?'Kenar çubuğunu gizle':'Kenar çubuğunu göster',x(()=>setSide(!keep.get('side',true)))),
+  entry(null,'Yenile',x(()=>location.reload()))]],
+ ['Ayarlar',x=>[
+  entry('plug','LLM Bağla ve Ayarlar',x(()=>go('#kurulum')),activeAgents().length?activeAgents().join(', ')+' bağlı':'Model bağla'),
+  entry(data.paused?'play':'pause',data.paused?'Sırayı aç':'Sırayı duraklat',x(()=>act(data.paused?'resume':'pause'))),
+  h('hr'),
+  entry(data.update?.auto?'check':'x','Yeni sürümleri kendiliğinden denetle',x(()=>act('updates/auto',{on:!data.update?.auto})),data.update?.auto?'Açık':'Kapalı')]],
+ ['Yardım',x=>[
+  entry('gift','Güncellemeleri denetle',x(checkUpdates)),
+  entry('history','Sürüm seç',x(versionDialog),'Önceki bir sürüme de dönebilirsin'),
+  h('hr'),
+  entry('check','Bağlantı ve ortam denetimi',x(()=>go('#kurulum'))),
+  entry('help','Hakkında',x(about))]]
+];
+const barMenus=BAR.map(([name,fill])=>{
+ const btn=h('button',{type:'button',class:'menutop',text:name,'aria-haspopup':'true','aria-expanded':'false'}),pop=h('div',{class:'pop',hidden:true});
+ $('menus').append(h('div',{class:'hold'},btn,pop));
+ const M=menu(btn,pop,M=>data?fill(fn=>()=>{M.close();fn?.()}):[h('div',{class:'mut small',style:'padding:8px 12px',text:'AI Studio sunucusuna bağlanılıyor…'})]);
+ btn.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&pop.hidden&&barMenus.some(m=>!m.pop.hidden))M.open()});
+ return M});
+$('menus').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowDown'].includes(e.key))return;
+ const i=barMenus.findIndex(m=>m.btn===document.activeElement||!m.pop.hidden);if(i<0||e.key==='ArrowDown'&&!barMenus[i].pop.hidden)return;e.preventDefault();
+ if(e.key==='ArrowDown')return barMenus[i].open();const open=!barMenus[i].pop.hidden,m=barMenus.at((i+(e.key==='ArrowRight'?1:-1))%barMenus.length);if(open)m.open();else m.btn.focus()});
+
+/* ---- sürümler ---- */
+let updateMenu,overTimer,mustDialog=null;
+const noteText=s=>md((s||'').replace(/^\W*zorunlu güncelleme\W*/i,'').split(/^---$/m)[0].trim());
+function drawUpdate(){
+ const u=data.update;if(!u||!changed('update',JSON.stringify([u.latest,u.required,u.job,u.blocked,u.versions.length,u.checked,u.error,u.auto])))return;
+ const n=u.latest;
+ if(!n){$('updateSpot').replaceChildren();updateMenu&&menus.splice(menus.indexOf(updateMenu),1);updateMenu=null}
+ else{
+  if(!updateMenu){
+   const btn=h('button',{type:'button',id:'updateButton','aria-haspopup':'true','aria-expanded':'false'},ic('gift')),pop=h('div',{class:'pop',id:'updateBox',hidden:true}),hold=h('div',{class:'hold'},btn,pop);
+   put('updateSpot',hold);updateMenu=menu(btn,pop,updateBox);
+   // Üstüne gelince açılır, ayrılınca kapanır; tıklama ve klavye de çalışır
+   hold.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){clearTimeout(overTimer);const f=document.activeElement;if(pop.hidden){updateMenu.open();f&&f!==document.body?f.focus():document.activeElement.blur()}}});
+   hold.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')overTimer=setTimeout(()=>updateMenu?.close(),300)});
+   btn.onclick=e=>{if(e.detail&&!pop.hidden)return;pop.hidden?updateMenu.open():updateMenu.close()}}
+  updateMenu.btn.classList.toggle('must',u.required);updateMenu.btn.setAttribute('aria-label','Yeni bir sürüm mevcut: '+n.version);
+  if(!updateMenu.pop.hidden)updateMenu.pop.replaceChildren(...updateBox())}
+ if($('versionList'))put('versionList',versionRows());
+ if(u.required&&!mustDialog?.isConnected)mustDialog=requiredDialog();
+ else if(!u.required&&mustDialog){mustDialog.remove();mustDialog=null}
+ if(mustDialog)mustDialog.querySelector('.go').replaceChildren(...goLine(u.latest))}
+function goLine(v){
+ const u=data.update,j=u.job,row=u.versions.find(x=>x.version===v.version);
+ if(j&&!j.error)return [h('span',{class:'mut',role:'status',text:j.version+' · '+j.step+(j.step==='İndiriliyor'?' %'+j.percent:'')+'…'})];
+ const back=!u.latest||v.version!==u.latest.version;
+ return [row?.installable?button(j?.error&&j.version===v.version?'Yeniden dene':back?'Bu sürüme geç':'İndir ve kur',()=>install(v.version),back?'btn':'btn main'):v.page&&h('a',{class:back?'btn':'btn main',href:v.page,target:'_blank',rel:'noopener noreferrer',text:'İndirme sayfası'}),
+  j?.error&&j.version===v.version&&h('p',{class:'wrong small',text:j.error})].filter(Boolean)}
+function updateBox(){const u=data.update,n=u.latest;return [
+ h('b',{text:'Yeni bir sürüm mevcut'}),h('div',{class:'mut small',text:'V'+n.version+' · Sende V'+u.version+(u.required?' · Zorunlu':'')}),
+ h('div',{class:'vnotes'},noteText(clip2(n.notes))),
+ h('div',{class:'rowed',style:'margin-top:12px;flex-wrap:wrap'},goLine(n),button('Tüm sürümler',()=>{updateMenu?.close();versionDialog()}))]}
+const clip2=s=>{const l=s.split('\n');return l.length>8?l.slice(0,8).join('\n')+'\n- …':s};
+async function install(v){
+ try{await post('updates/install',{version:v});last.update='';await sync()}catch(e){toast(e.message)}}
+async function checkUpdates(){
+ toast('Denetleniyor…');try{const u=await post('updates/check',{});await sync();
+  if(u.error)toast(u.error);else if(u.latest)toast('Yeni sürüm var: V'+u.latest.version,'Göster',versionDialog);else toast('En yeni sürümü kullanıyorsun: V'+u.version)}catch(e){toast(e.message)}}
+function versionRows(){
+ const u=data.update;if(!u.versions.length)return [h('p',{class:'mut',text:u.error||(u.checked?'Henüz yayımlanmış sürüm yok.':'Sürümler alınıyor…')})];
+ return u.versions.map(v=>h('div',{class:'vrow'},h('div',{},h('b',{text:'V'+v.version}),h('span',{class:'mut small',text:v.date}),v.required&&h('span',{class:'badge',text:'Zorunlu'}),h('span',{class:'grow'}),
+  v.current?h('span',{class:'badge ok',text:'Kullandığın sürüm'}):v.tooOld?h('span',{class:'mut small',text:'Zorunlu güncellemeden eski'}):goLine(v)),h('div',{class:'vnotes'},noteText(v.notes))))}
+function versionDialog(){
+ if($('versionList'))return;
+ const u=data.update,d=dialog('small','Sürümler',h('h2',{text:'Sürümler'}),h('p',{style:'margin-bottom:0',class:'mut',text:u.blocked||'Bir sürüm seçtiğinde indirilir, denenir ve AI Studio o sürümle yeniden açılır. Projelerin ve konuşmaların yerinde kalır.'}),h('div',{id:'versionList'},versionRows()),h('div',{class:'rowed',style:'margin-top:16px'},h('span',{class:'grow'}),button('Kapat',()=>d.close(),'btn')));
+ if(!u.checked)post('updates/check',{}).then(sync,()=>{})}
+function requiredDialog(){
+ const u=data.update,d=dialog('small','Zorunlu güncelleme',h('h2',{text:'Bu güncelleme zorunlu'}),h('p',{text:'Devam etmek için V'+u.latest.version+' sürümüne geçmen gerekiyor.'}),h('div',{class:'vnotes'},noteText(u.latest.notes)),h('div',{class:'rowed go',style:'margin-top:16px;flex-wrap:wrap'}));
+ d.addEventListener('cancel',e=>e.preventDefault());
+ // Tarayıcı ikinci Esc'te kutuyu yine de kapatabilir; gereklilik sürüyorsa yeniden açılır
+ d.onclose=()=>{d.remove();if(mustDialog===d&&data.update?.required)mustDialog=requiredDialog()};d.addEventListener('click',e=>{if(e.target===d)e.stopImmediatePropagation()},true);
+ d.append(h('div',{class:'rowed',style:'margin-top:10px'},button('AI Studio’yu kapat',shutDown)));return d}
+function about(){const u=data.update,d=dialog('small','Hakkında',h('h2',{text:'AI Studio'}),h('p',{class:'mut',text:'Sürüm '+u.version+'. Bu bilgisayarda çalışır, verilerin '+(data.setup?.dataHome||'kendi klasöründe')+' klasöründe durur.'}),h('p',{class:'mut',text:'Lisans: PolyForm Noncommercial 1.0.0. Ticari kullanım ayrı lisans ister.'}),button('Kapat',()=>d.close(),'btn'))}
+
 /* ---- menüler ---- */
 menu($('projectButton'),$('projectMenu'),M=>[
  ...projects().map(p=>entry(null,p,()=>{M.close();setProject(p);if(S.view==='sohbet')go('#yeni');draw()},waitingProps(p).length?waitingProps(p).length+' onay bekliyor':null,{'aria-current':p===S.project?'true':null})),
  entry('plus','Yeni proje oluştur',()=>{M.close();newProjectDialog()}),
  h('hr'),
- entry('plug','LLM Bağla ve Ayarlar',()=>{M.close();go('#kurulum')},activeAgents().length?activeAgents().join(', ')+' bağlı':'Model bağla'),
  S.project&&entry('code','Kod klasörü',()=>{M.close();linkCode()},data.code?.[S.project]?.path||'Bağlı değil'),
- entry('log','Günlük',()=>{M.close();go('#gunluk')}),
- h('a',{class:'item',href:'/report',download:'Rapor.md'},ic('save'),h('span',{text:'Raporu indir'})),
- S.project&&h('a',{class:'item',href:'/progress?project='+encodeURIComponent(S.project),target:'_blank',rel:'noopener'},ic('file'),h('span',{text:'İlerleme dosyası'})),
- h('hr'),
- entry('stop','AI Studio’yu kapat',()=>{M.close();shutDown()},'Arka plandaki sunucuyu durdurur')
 ]);
 menu($('modeButton'),$('modeMenu'),M=>MODES.map(([n,t],i)=>entry(null,n,()=>{S.mode=i;keep.set('mode',i);M.close();if(S.file&&(i===1||i===2||i===4)){S.file='';hintText('Bu modda dosya düzenlenmez.')}draw();$('draft').focus()},t,{'aria-current':i===S.mode?'true':null})));
 menu($('more'),$('moreMenu'),M=>[

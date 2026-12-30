@@ -2,9 +2,13 @@
 dinamik ajan kadrosu, --doctor teşhisi ve yerel HTTP güvenlik başlığı testleri."""
 import contextlib, http.client, http.server, json, os, socket, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+
+
+os.environ['AI_STUDIO_RELEASES'] = 'off'  # Testler GitHub'a bağlanmaz
 
 
 class RuntimeAndProviderTests(unittest.TestCase):
@@ -545,6 +549,10 @@ class HardeningTests(unittest.TestCase):
             ctx.exception.close()
             self.assertIn(f'--port {port}' if port != 8765 else 'studio.py', self.call(port, '/setup')['prompts']['Claude'])
             self.assertTrue(self.call(port, '/settings', {'paid_failover': True})['id'])
+            seen = self.call(port, '/events')['update']
+            self.assertFalse(seen['latest'] or seen['required'])
+            self.assertFalse(self.call(port, '/updates/auto', {'on': False})['id'])
+            self.assertFalse(self.call(port, '/events')['update']['auto'])
             self.assertFalse(self.call(port, '/front', {})['id'], 'Tarayıcı kipinde öne getirilecek pencere yok')
 
             # İlk kurulum: proje, kod klasörü, sahte CLI ile bağlantı testi ve etkinleştirme
@@ -567,6 +575,108 @@ class HardeningTests(unittest.TestCase):
         self.assertIn('kapatıldı', stopped.stdout)
         self.assertFalse((self.home / 'server.json').exists())
         self.assertIn('yok', self.studio('--stop').stdout)
+
+    # ---- Sürüm güncelleme ----
+    def release(self, version, notes='- Yenilik', data=b'paket', digest=None):
+        import hashlib
+        url = f'http://127.0.0.1:{self.port}/{version}'
+        self.files[f'/{version}'] = data
+        return {'tag_name': 'v' + version, 'body': notes, 'published_at': '2027-01-01T00:00:00Z', 'html_url': url, 'assets': [
+            {'name': 'AI-Studio-Windows.exe', 'browser_download_url': url, 'size': len(data),
+             'digest': 'sha256:' + (digest or hashlib.sha256(data).hexdigest())}]}
+
+    @contextlib.contextmanager
+    def release_server(self):
+        import updates
+        self.files = files = {}
+
+        class Files(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(files[self.path])
+
+            def log_message(self, *args):
+                pass
+        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Files)
+        self.port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        app = self.tmp / 'AI-Studio-Windows.exe'
+        app.write_bytes(b'eski')
+        clean = {'versions': [], 'checked': '', 'error': '', 'job': None}
+        updates.state.update(clean)
+        try:
+            with (mock.patch.dict(os.environ, {'AI_STUDIO_RELEASES': f'http://127.0.0.1:{self.port}/liste'}),
+                  mock.patch.object(updates, 'package_name', return_value='AI-Studio-Windows.exe'),
+                  mock.patch.object(updates, 'target', return_value=app),
+                  mock.patch.object(updates.platform_runtime, 'IS_WIN', True),
+                  mock.patch.object(updates.platform_runtime, 'IS_MAC', False),
+                  mock.patch.object(updates.time, 'sleep')):
+                yield updates, app
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            updates.state.update(clean)
+
+    def install(self, updates, version, **fakes):
+        done = threading.Event()
+        with contextlib.ExitStack() as stack:
+            for name, fake in fakes.items():
+                stack.enter_context(mock.patch.object(updates, name, fake))
+            updates.start(version, done.set)
+            end = time.monotonic() + 15
+            while not done.is_set() and not updates.state['job']['error'] and time.monotonic() < end:
+                threading.Event().wait(0.02)
+        return done.is_set()
+
+    def test_update_notice_required_and_rollback_rules(self):
+        with self.release_server() as (updates, app):
+            newer = [self.release('1.2.0'), self.release('0.9.0'), {**self.release('3.0.0'), 'prerelease': True},
+                     {**self.release('1.1.0'), 'html_url': 'https://kotu.example/'}, {'tag_name': 'deneme'}]
+            self.files['/liste'] = json.dumps(newer).encode()
+            v = updates.check()
+            self.assertEqual([x['version'] for x in v['versions']], ['1.2.0', '1.1.0', '0.9.0'])
+            self.assertEqual((v['latest']['version'], v['required'], v['versions'][1]['page']), ('1.2.0', False, ''))
+            self.assertTrue(v['versions'][2]['installable'])
+            newer[3]['body'] = 'Zorunlu güncelleme.\n\n- Güvenlik düzeltmesi'
+            self.files['/liste'] = json.dumps(newer).encode()
+            v = updates.check()
+            self.assertTrue(v['required'], 'Aradaki zorunlu sürüm de güncelleme ister')
+            self.assertEqual([x['tooOld'] for x in v['versions']], [False, False, True])
+            with self.assertRaisesRegex(ValueError, 'Zorunlu'):
+                updates.start('0.9.0', lambda: None)
+            self.files['/liste'] = b'bozuk'
+            v = updates.check()
+            self.assertTrue(v['error'] and len(v['versions']) == 3, 'Ağ hatası bilinen listeyi silmez')
+        with mock.patch.dict(os.environ, {'AI_STUDIO_RELEASES': 'http://kotu.example/'}):
+            self.assertEqual(updates.source_url(), updates.RELEASES)
+        self.assertTrue(updates.number(updates.VERSION) and updates.notes(updates.VERSION))
+        self.assertTrue(updates.REQUIRED.search(updates.notes('1.2.0', '## 1.2.0 · zorunlu\n\n- A\n')))
+
+    def test_update_replaces_app_only_when_verified(self):
+        with self.release_server() as (updates, app):
+            self.files['/liste'] = json.dumps([self.release('1.1.0', data=b'yeni'), self.release('1.2.0', data=b'x', digest='0' * 64),
+                                               self.release('0.9.0', data=b'onceki')]).encode()
+            updates.check()
+            ok = {'verify': lambda *a: None, 'launch': lambda place: None}
+            self.assertFalse(self.install(updates, '1.2.0', **ok))
+            self.assertIn('SHA-256', updates.state['job']['error'])
+            self.assertEqual(app.read_bytes(), b'eski')
+            self.assertFalse(self.install(updates, '1.1.0', launch=lambda place: None))  # Çalışmayan paket
+            self.assertIn('çalışmadı', updates.state['job']['error'])
+            self.assertEqual(app.read_bytes(), b'eski')
+
+            def broken(place):
+                raise OSError('açılamadı')
+            self.assertFalse(self.install(updates, '1.1.0', verify=ok['verify'], launch=broken))
+            self.assertEqual(app.read_bytes(), b'eski', 'Açılamayan sürümden sonra eskisi geri konur')
+            self.assertTrue(self.install(updates, '1.1.0', **ok))
+            self.assertEqual(app.read_bytes(), b'yeni')
+            updates.sweep()
+            self.assertEqual([p.name for p in self.tmp.glob('*AI-Studio*')], [app.name])
+            updates.state['job'] = None
+            self.assertTrue(self.install(updates, '0.9.0', **ok), 'Önceki sürüme dönüş')
+            self.assertEqual(app.read_bytes(), b'onceki')
 
     def test_readme_prompts_match_the_app(self):
         import providers

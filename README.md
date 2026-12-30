@@ -2,7 +2,7 @@
 
 **Claude**, **Codex (GPT)** ve **Gemini** modellerini kendi bilgisayarında, aynı proje ve ortak ekip hafızası üzerinde birlikte çalıştıran yerel panel.
 
-- **Üyelik yok, sunucu yok:** Panel yalnızca kendi bilgisayarında (`127.0.0.1`) çalışır. İnternete yalnızca senin bağladığın yapay zekâ sağlayıcısına istek gönderirken çıkılır.
+- **Üyelik yok, sunucu yok:** Panel yalnızca kendi bilgisayarında (`127.0.0.1`) çalışır. İnternete iki durumda çıkılır: senin bağladığın yapay zekâ sağlayıcısına istek gönderirken ve yeni sürüm var mı diye GitHub'a bakarken. Sürüm denetiminde sana ait hiçbir bilgi gönderilmez; **Ayarlar** menüsünden kapatabilirsin.
 - **Kendi LLM'ini bağla:** Var olan CLI aboneliğini (`claude`, `codex`, `agy`) veya kendi API anahtarını kullan. Tek modelle de üç modelle de çalışır.
 - **Onaysız dosya değişmez:** Ajanlar kod klasörünün kopyasında çalışır. Farkı görüp onaylamadan gerçek dosyaların değişmez.
 - **Ortak ekip defteri:** Bir modelin aldığı karar (`KARAR:`), bulduğu hata (`BULGU:`) veya itirazı (`İTİRAZ:`) diğer modellerin sonraki istemlerine eklenir.
@@ -26,6 +26,14 @@ Uygulama henüz imzalı olmadığı için ilk açılışta uyarı çıkar. Yaln�
 
 Claude, Codex veya Gemini bağlantısı uygulamanın içinde gelmez; aşağıdaki [LLM bağlama](#llm-bağlama) bölümündeki gibi kendi CLI'ni veya API anahtarını bağlarsın. Uygulama açıkken panel tarayıcıdan da kullanılabilir. Pencereyi kapatınca sunucu da kapanır; süren iş varsa önce sorar.
 
+### Güncelleme ve önceki sürüme dönme
+
+Yeni sürüm çıkınca sağ üst köşede küçük bir simge belirir. Üstüne gelince yenilikleri görürsün; indirip indirmemek sana kalır. Yalnızca "zorunlu" işaretli sürümler devam etmeden önce güncelleme ister.
+
+Bir sürüm sorun çıkarırsa **Yardım → Sürüm seç** ekranından öncekine dön. Uygulama paketi indirir, SHA-256 özetini doğrular, bir kez dener ve ancak çalışırsa eskisinin yerine koyar. Uygulama hiç açılmıyorsa eski paketi [sürümler sayfasından](../../releases) elle indir. Projelerin ve konuşmaların uygulamadan ayrı durduğu için silinmez.
+
+Kaynaktan çalışan panel aynı bildirimi gösterir ama kendini değiştirmez; yeni kodu indirme sayfasından veya `git pull` ile alırsın.
+
 ## Kaynaktan, tarayıcıda çalıştır (Windows ve macOS)
 
 Tek gereksinim **Python 3.11 veya üzeri** ([python.org](https://www.python.org/downloads/)). `pip` paketi gerekmez.
@@ -41,7 +49,7 @@ Tek gereksinim **Python 3.11 veya üzeri** ([python.org](https://www.python.org/
 
 Panel `http://127.0.0.1:8765/` adresini kullanır. Bu port doluysa sıradaki boş portu seçer ve doğru adresi kendisi açar.
 
-Sunucu arka planda çalışır. Kapatmak için proje menüsündeki **AI Studio'yu kapat** seçeneğini kullan.
+Sunucu arka planda çalışır. Kapatmak için **Dosya** menüsündeki **AI Studio'yu kapat** seçeneğini kullan.
 
 ### Terminalden
 

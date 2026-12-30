@@ -5,13 +5,13 @@ from __future__ import annotations
 import importlib.metadata, json, os, platform, plistlib, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 import export_public, platform_runtime
+from updates import VERSION
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / 'dist'
-VERSION = '1.0.0'
 PANEL_FILES = ('panel.html', 'app.css', 'app.js', 'LICENSE')
 MODULES = ('autopilot', 'board', 'config', 'crew', 'doctor', 'guard', 'hub', 'jobs', 'ledger', 'platform_runtime',
-           'project', 'providers', 'recall', 'review', 'rounds', 'studio')
+           'project', 'providers', 'recall', 'review', 'rounds', 'studio', 'updates')
 
 
 def draw_icon(path: Path) -> None:

@@ -18,6 +18,7 @@ ALLOWLIST = {
     'LICENSE',
     'README.md',
     'SECURITY.md',
+    'SURUMLER.md',
     'app.css',
     'app.js',
     'autopilot.py',
@@ -42,6 +43,7 @@ ALLOWLIST = {
     'review.py',
     'rounds.py',
     'studio.py',
+    'updates.py',
     'test_public_clean.py',
     'test_runtime_and_providers.py',
 }

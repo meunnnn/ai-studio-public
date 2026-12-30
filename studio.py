@@ -97,6 +97,7 @@ def snapshot(since: int) -> dict:
     start = since if 0 <= since <= len(items) else 0
     crewed = crew.view()
     projs = jobs.projects()
+    import updates
     setup_info = config.public_view(D)
     return dict(
         events=items[start:],
@@ -124,6 +125,7 @@ def snapshot(since: int) -> dict:
         digging=[],
         screens=[],
         board=board.view() if start < len(items) or not since else None,
+        update=updates.view(),
         now=time.time(),
         version=max(Path(f).stat().st_mtime for f in ['panel.html', 'app.js', 'app.css']),
     )
@@ -275,7 +277,8 @@ class Handler(BaseHTTPRequestHandler):
         json_routes = {
             '/job', '/cancel', '/decision', '/effort', '/retry', '/finish',
             '/note', '/link', '/ledger', '/inspect', '/board', '/without',
-            '/providers/save', '/providers/test', '/settings', '/projects/add', '/projects/remove',
+            '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
+            '/projects/add', '/projects/remove',
         }
         if self.path in json_routes:
             try:
@@ -309,6 +312,16 @@ class Handler(BaseHTTPRequestHandler):
                     allowed = config.set_paid_failover(bool(x['paid_failover']))
                     record('Kullanıcı', 'Kontrol', 'Ücretli API modeline otomatik devir ' + ('açıldı' if allowed else 'kapatıldı'))
                     return self.send(json.dumps({'id': allowed}).encode('utf8'))
+                if self.path.startswith('/updates/'):
+                    import updates
+                    if self.path == '/updates/check':
+                        out = updates.check()
+                    elif self.path == '/updates/auto':
+                        out = updates.set_auto(bool(x['on']))
+                    else:
+                        out = updates.start(str(x['version']), finish)
+                        record('Kullanıcı', 'Kontrol', f"Sürüm değiştiriliyor: {updates.VERSION} → {x['version']}")
+                    return self.send(json.dumps({'id': out}, ensure_ascii=False).encode('utf8'))
                 if self.path == '/projects/add':
                     created = config.add_project(x['name'], x.get('path', ''))
                     jobs.ensure_project_dirs(created)
@@ -508,13 +521,13 @@ def prepare() -> Server:
     journal.parent.mkdir(parents=True, exist_ok=True)
     if not journal.exists():
         record('Studio', 'Kurulum', 'AI Studio yerel sunucusu başlatıldı', f'http://{host}/')
-    import crew, jobs, ledger, review, rounds
+    import crew, jobs, ledger, review, rounds, updates
     rounds.restore()
     jobs.initialize()
     for p in jobs.projects():
         review.status(p)
         safely(ledger.publish, p)
-    for task in (jobs.worker, crew.pulse):
+    for task in (jobs.worker, crew.pulse, updates.worker, updates.sweep):
         threading.Thread(target=task, daemon=True).start()
     return server
 

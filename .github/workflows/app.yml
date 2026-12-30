@@ -39,6 +39,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          path: kaynak
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
       - uses: actions/download-artifact@v8
         with:
           path: paket
@@ -50,10 +56,10 @@ jobs:
         run: |
           cd paket
           sha256sum *.exe *.dmg | tee SHA256.txt
-          printf '%s\n' \
-            'Python kurmadan çalışan masaüstü uygulaması.' '' \
+          python3 ../kaynak/updates.py --notes "$GITHUB_REF_NAME" > not.md
+          printf '%s\n' '' '---' '' \
             '- **Windows:** `AI-Studio-Windows.exe`' \
             '- **Mac (M serisi işlemci):** `AI-Studio-Mac-Apple-Silicon.dmg`' \
             '- **Mac (Intel işlemci):** `AI-Studio-Mac-Intel.dmg`' '' \
-            'Uygulama imzalı değildir, ilk açılışta uyarı çıkar. İzin adımları README dosyasında.' > not.md
+            'Python gerekmez. Uygulama imzalı değildir, ilk açılışta uyarı çıkar. İzin adımları README dosyasında.' >> not.md
           gh release create "$GITHUB_REF_NAME" *.exe *.dmg SHA256.txt --title "AI Studio $GITHUB_REF_NAME" --notes-file not.md

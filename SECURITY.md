@@ -9,10 +9,13 @@ AI Studio, LLM aboneliklerini ve API anahtarlarını üçüncü bir sunucuya ver
 3. **Ajan yetkileri dar tutulur.** Kabuk komutu ve ağ araçları Claude ile Antigravity CLI'de kapalıdır. Codex kendi korumalı alanında, yalnızca çalışma kopyasına yazabilecek biçimde çalışır. Bu sınırları ilgili CLI uygular; Antigravity CLI sistemin geçici klasörüne de yazabilir.
 4. **API anahtarları yerelde kalır.** `~/.ai-studio-public/credentials.json` içinde, şifrelenmeden, yalnızca senin işletim sistemi kullanıcının okuyabileceği izinlerle saklanır (macOS/Linux `0600`, Windows ACL). Tarayıcıya yalnızca son 4 hanesi gönderilir.
 5. **Yanlışlıkla ücret oluşmaz.** CLI modunda ortamdaki `OPENAI_*`, `ANTHROPIC_*`, `GEMINI_API_KEY` ve benzeri değişkenler alt sürece geçirilmez. Kotası biten işin ücretli API'ye devri varsayılan olarak kapalıdır.
+6. **Güncelleme sen istemeden kurulmaz.** İndirilen paket GitHub'ın bildirdiği SHA-256 özetiyle karşılaştırılır ve yerine konmadan önce denenir. Paketler henüz kod imzası taşımaz; güven, depo hesabının güvenliğine dayanır.
 
 ## Nereye veri gider?
 
 Yazdığın mesajlar, eklediğin görseller ve ilgili proje içeriği yalnızca senin bağladığın sağlayıcıya (Anthropic, OpenAI veya Google) gider ve onların koşullarına tabidir. AI Studio telemetri toplamaz.
+
+Panel, yeni sürüm var mı diye günde iki kez GitHub'ın herkese açık sürüm listesini okur. Bu istekte projelerine, hesabına veya kullanımına ait bilgi yoktur; GitHub her web isteğinde olduğu gibi yalnızca IP adresini görür. **Ayarlar → Yeni sürümleri kendiliğinden denetle** ile kapatılır.
 
 ## Açık bildirimi
 

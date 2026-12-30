@@ -20,6 +20,13 @@ def restore_dll_search() -> None:
 
 
 def main() -> int:
+    if '--check' in sys.argv[:-1]:  # Güncelleme, yeni paketi yerine koymadan önce bununla dener
+        import studio, updates, webview
+        Path(sys.argv[sys.argv.index('--check') + 1]).write_text(updates.VERSION, 'utf8')
+        return 0
+    import updates
+    if '--after-update' in sys.argv:
+        updates.wait_for_previous()
     if getattr(sys, 'frozen', False):
         log_to_file()
     import studio

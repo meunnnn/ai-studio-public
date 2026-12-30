@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<div id="menubar"><nav id="menus" aria-label="Menü çubuğu"></nav><div id="updateSpot"></div></div>
+<div id="shell">
 <header id="topbar"><button type="button" class="icon" id="openRail" aria-label="Menüyü aç" aria-expanded="false" aria-controls="rail"></button><b id="topTitle">AI Studio</b><span id="topDots"></span></header>
 <nav id="rail" inert aria-label="Ana menü">
  <div class="hold"><button type="button" id="projectButton" aria-haspopup="true" aria-expanded="false"></button><div class="pop" id="projectMenu" hidden></div></div>
@@ -48,6 +50,7 @@
  <section id="v-gunluk" class="view page" hidden></section>
  <section id="v-kurulum" class="view page" hidden></section>
 </main>
+</div>
 <div id="drop" hidden><b>Görsel ve videoları bırak</b><span>En fazla 8 dosya, bunların en fazla 2'si video</span></div>
 <div id="toast" role="status" hidden></div>
 <script src="/app.js"></script>

@@ -53,6 +53,7 @@ def _default_config() -> dict:
     return {
         'onboarded': False,
         'allow_paid_failover': False,
+        'check_updates': True,
         'projects': [],
         'project_paths': {},
         'providers': {
@@ -78,6 +79,7 @@ def load() -> dict:
                 if isinstance(raw, dict):
                     base['onboarded'] = bool(raw.get('onboarded', False))
                     base['allow_paid_failover'] = bool(raw.get('allow_paid_failover', False))
+                    base['check_updates'] = raw.get('check_updates') is not False
                     projs = [str(p).strip() for p in (raw.get('projects') or []) if isinstance(p, str) and str(p).strip()]
                     base['projects'] = list(dict.fromkeys(projs))
                     paths = raw.get('project_paths')
@@ -271,6 +273,14 @@ def set_paid_failover(allowed: bool) -> bool:
         cfg['allow_paid_failover'] = bool(allowed)
         save(cfg)
     return bool(allowed)
+
+
+def set_check_updates(on: bool) -> bool:
+    with _lock:
+        cfg = load()
+        cfg['check_updates'] = bool(on)
+        save(cfg)
+    return bool(on)
 
 
 def update_provider(agent: str, *, enabled: bool | None = None, mode: str | None = None,

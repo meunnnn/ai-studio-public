@@ -2,7 +2,7 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;display:flex;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 button:disabled{cursor:not-allowed;opacity:.45}
@@ -36,6 +36,26 @@ svg{flex:none}
 .item small{display:block;color:var(--mut);font-size:13px;line-height:1.4}
 .pop hr{border:0;border-top:1px solid var(--p3);margin:6px}
 .count{min-width:22px;padding:1px 7px;border-radius:11px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;text-align:center;margin-left:auto}
+/* üst menü çubuğu */
+#menubar{flex:none;display:flex;align-items:center;height:34px;padding:0 8px;background:var(--p1);border-bottom:1px solid var(--line);font-size:14px;position:relative;z-index:12}
+#menus{display:flex;height:100%;align-items:center;flex:1}
+.menutop{height:28px;padding:0 10px;border-radius:7px;color:var(--mut)}
+.menutop:hover,.menutop[aria-expanded=true]{background:var(--p2);color:var(--ink)}
+#menubar .pop{top:calc(100% + 3px)}
+#menubar .item{min-height:36px;padding:6px 12px;font-size:14px}
+#menubar kbd{font:inherit;font-size:12px;color:var(--mut);margin-left:auto;white-space:nowrap}
+#updateButton{height:28px;width:34px;border-radius:7px;display:grid;place-items:center;position:relative;color:var(--good)}
+#updateButton:hover,#updateButton[aria-expanded=true]{background:var(--p2)}
+#updateButton.must{color:var(--Claude)}
+#updateButton::after{content:"";position:absolute;right:6px;top:5px;width:6px;height:6px;border-radius:50%;background:currentColor}
+#updateBox{left:auto;right:0;width:320px;max-width:calc(100vw - 20px);padding:16px;font-size:14px}
+#updateBox ul,.vnotes ul{margin:8px 0;padding-left:18px}
+.vrow{border-top:1px solid var(--line);padding:12px 0}
+.vrow>div:first-child{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.vnotes{color:var(--mut);font-size:14px}.vnotes>*{margin:6px 0 0}
+#versionList{max-height:52vh;overflow:auto;margin-top:14px}
+#shell{flex:1;min-height:0;display:flex}
+.norail #rail{display:none}
 /* sol menü */
 #topbar{display:none}
 #rail{width:248px;flex:none;height:100%;padding:16px 14px;display:flex;flex-direction:column;gap:18px;background:var(--p1)}
@@ -259,7 +279,9 @@ dialog.wideone{width:min(980px,94vw)}dialog.wideone .diff{margin-top:14px;backgr
 dialog.preview{width:min(1080px,94vw);height:90vh}
 dialog iframe{display:block;width:100%;height:calc(100% - 56px);border:0;background:#fff;margin:12px auto 0;border-radius:10px}
 @media(max-width:820px){
-body{flex-direction:column}
+#shell{flex-direction:column}
+#menubar{height:44px}.menutop,#updateButton{height:40px}#updateButton{width:44px}#menubar .item{min-height:44px}
+.norail #rail{display:flex}
 #topbar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--p1);flex:none}
 #topTitle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #topDots{display:flex;gap:7px;padding-right:8px}
