@@ -48,12 +48,12 @@
       "bytes": 932
     },
     "app.css": {
-      "sha256": "7444bc1633984c2818ba5684eb9a6dfc7884dd24c41deb04851f57536502d538",
-      "bytes": 27470
+      "sha256": "197e33af4b5d8156e295f2bf6e35db2a12af896049b66d2d2ecf386ba49ab41b",
+      "bytes": 27578
     },
     "app.js": {
-      "sha256": "9edb1d2270bee47baaac317d03550ffe73a2833a0df38b808a90eb78ffe9dd52",
-      "bytes": 129243
+      "sha256": "c50ac7c70cba4704cd0fea15796126b6ee071c9c33007a84da915870c7e5fc32",
+      "bytes": 129610
     },
     "autopilot.py": {
       "sha256": "d0ee252c47e11cce17bbe851d5e8969100d9059a9bc57786908c9035cb6073d1",

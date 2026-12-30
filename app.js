@@ -310,7 +310,9 @@ function drawRail(){
  const list=projects(),here=S.project?waitingProps(S.project).length:0,needSetup=data.setup?.needsOnboarding;
  const projLabel=S.project||'Proje oluştur';
  if(changed('project',projLabel))put('projectButton',h('span',{text:projLabel}),ic('down',16));
- if(changed('views',S.view+here+'.'+needSetup))put('views',VIEWS.map(([k,t,i])=>h('button',{type:'button',class:'tab',onclick:()=>k==='sohbet'?(S.thread?openThread(S.thread):go('#yeni')):go('#'+k),'aria-current':S.view===k?'page':null},ic(i),h('span',{text:t}),k==='onaylar'&&here>0&&h('span',{class:'count',text:here}),k==='kurulum'&&needSetup&&h('span',{class:'count',text:'!'}))));
+ if(changed('views',S.view+here+'.'+needSetup)){
+  put('views',VIEWS.filter(v=>!TEST||v[0]!=='kurulum').map(([k,t,i])=>h('button',{type:'button',class:'tab',onclick:()=>k==='sohbet'?(S.thread?openThread(S.thread):go('#yeni')):go('#'+k),'aria-current':S.view===k?'page':null},ic(i),h('span',{text:t}),k==='onaylar'&&here>0&&h('span',{class:'count',text:here}),k==='kurulum'&&needSetup&&h('span',{class:'count',text:'!'}))));
+  if(TEST){put('connect',ic('plug',16),h('span',{text:'LLM Bağla'}),needSetup&&h('span',{class:'count',text:'!'}));S.view==='kurulum'?$('connect').setAttribute('aria-current','page'):$('connect').removeAttribute('aria-current')}}
  $('topTitle').textContent=S.view==='sohbet'?(S.project||'AI Studio'):S.view==='gunluk'?'Günlük':VIEWS.find(v=>v[0]===S.view)?.[1]||'AI Studio';
  const find=low($('findTalk').value.trim()),talks=new Map();
  for(const j of jobs.values())if(j.project===S.project){const m=meta(j.thread),t=talks.get(j.thread)||{id:j.thread,name:title(j),text:title(j)+' '+(m.group||''),busy:false,real:false,group:m.group||'',closed:!!m.closed};t.real=t.real||j.mode!=='Not';t.text+=' '+j.start.body;t.busy=t.busy||!j.end;t.at=j.ev.at(-1).at;talks.delete(j.thread);talks.set(j.thread,t)}
@@ -1123,8 +1125,8 @@ const BAR=[
   entry('check','Bağlantı ve ortam denetimi',x(()=>go('#kurulum'))),
   entry('help','Hakkında',x(about))]]
 ];
-// Sol alttaki Ayarlar menüsü. Testte sıra düğmesiyle alt alta, aynı tasarımda iki düğme
-if(TEST)$('pause').before($('settingsSpot'));else $('settingsSpot').append($('updateSpot'));
+// Sol alttaki Ayarlar menüsü. Testte LLM Bağla ve sıra düğmesiyle alt alta, aynı tasarımda üç düğme
+if(TEST)$('pause').before($('settingsSpot'),h('button',{type:'button',id:'connect',onclick:()=>{rail(false);go('#kurulum')}}));else $('settingsSpot').append($('updateSpot'));
 {put('settings',ic('more',16),h('span',{text:'Ayarlar'}));
  menu($('settings'),$('settingsMenu'),M=>{if(!data)return [];const x=fn=>()=>{M.close();fn?.()},[file,,,tools,help]=BAR.map(b=>b[1](x));return [
   entry('log','Günlük',x(()=>go('#gunluk'))),file[4],...tools.slice(2),...help.slice(0,2),help[4],h('hr'),file.at(-1)]})}
