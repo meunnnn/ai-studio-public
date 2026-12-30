@@ -249,6 +249,8 @@ textarea:not(#draft){width:100%;border-radius:10px;border:1px solid var(--line);
 #level b{display:block;height:100%;width:0;background:var(--Claude)}
 #mic[aria-pressed=true]{background:var(--Claude);color:var(--bg)}
 .ideahead{margin-bottom:22px}.idea{padding:18px 20px;gap:10px}.idea h2{font-size:17px;font-weight:600;line-height:1.35}
+.screens{display:flex;flex-direction:column;gap:16px;padding:10px 0}.screens figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:14px}.pair>div{display:flex;flex-direction:column;gap:6px}.pair .shot{background:none;place-items:start}.pair .shot img{height:auto;width:100%;max-width:none;border-radius:12px;border:1px solid var(--line)}
 /* günlük */
 .rec{border-bottom:1px solid var(--line)}
 .rec>summary{display:grid;grid-template-columns:130px 90px minmax(0,1fr);gap:12px;padding:10px 4px;color:var(--ink);list-style:none}

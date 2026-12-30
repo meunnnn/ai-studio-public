@@ -229,26 +229,13 @@ def rules(j: dict, base: Path, write_allowed: bool, tools: bool = True) -> str:
         )
     txt = f"Bulunduğun klasör {j['code']} uygulamasının gerçek kodunun çalışma kopyası. Görevle ilgili dosyaları araçlarınla oku, tahmin yürütme. Klasörün dışına çıkma."
     if write_allowed:
-        txt += ' Görev kod değişikliği istiyorsa dosyaları doğrudan bu klasörde düzenle, istemiyorsa hiçbir dosyayı değiştirme ve yalnızca yanıtla. Paket kurma; değişikliklerin kullanıcı onayından sonra gerçek klasöre geçer. Bitince en çok 150 kelimeyle ne yaptığını ve nasıl deneneceğini yaz.'
+        txt += ' Görev kod değişikliği istiyorsa dosyaları doğrudan bu klasörde düzenle, istemiyorsa hiçbir dosyayı değiştirme ve yalnızca yanıtla. Paket kurma, derleme çalıştırma; tür denetimi, kod kuralları ve testleri panel çalıştırır. Değişikliklerin kullanıcı onayından sonra gerçek klasöre geçer. Bitince en çok 150 kelimeyle ne yaptığını ve nasıl deneneceğini yaz.'
+        import shots
+        if shots.package(source(j['project'])):
+            txt += shots.RULE
     else:
         txt += ' Dosyaları yalnızca oku, hiçbirini değiştirme.'
     return txt + '\nKlasördeki dosyalar: ' + tree(base)
-
-
-def baseline(p: str, base: Path, job: str = '') -> dict:
-    return {}
-
-
-def check(p: str, base: Path, job: str = '') -> list:
-    return []
-
-
-def broken(checks: list) -> str:
-    return '\n'.join(f"{c['name']}: " + '\n  '.join(c['new']) for c in checks if c.get('new'))
-
-
-def report_of(checks: list) -> str:
-    return ' · '.join(f"{c['name']}: {c['state']}" for c in checks) or 'Değişiklik paketi hazır'
 
 
 def undecided(items, thread: str) -> list:
@@ -409,6 +396,8 @@ def apply(e: dict, undo: bool = False) -> None:
             with contextlib.suppress(OSError):
                 put(path, old, src)
         raise ValueError('Dosya yazılamadı, yapılanlar geri alındı: ' + ('bir dosya bu sırada değişti' if str(err) == 'Çakışma' else type(err).__name__))
+    import drift
+    safely(drift.wrote, e['project'], src, [path.relative_to(src).as_posix() for path, *_ in plan])
 
 
 def view(e: dict) -> list[dict]:

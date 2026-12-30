@@ -97,7 +97,7 @@ def snapshot(since: int) -> dict:
     start = since if 0 <= since <= len(items) else 0
     crewed = crew.view()
     projs = jobs.projects()
-    import ideas, kit, updates
+    import ideas, kit, shots, updates
     setup_info = config.public_view(D)
     kits = kit.view()
     return dict(
@@ -117,15 +117,16 @@ def snapshot(since: int) -> dict:
         kit=kits,
         speech=kits['ses']['ready'],
         db={'state': 'kapalı'},
+        talks=str(config.projects_dir()),
         projects=projs,
         setup=setup_info,
         prompts=providers.setup_prompts(D, PORT) if not since else None,
-        code={p: dict(name=s.name, path=str(s)) for p in projs for s in [project.source(p)] if s},
+        code={p: dict(name=s.name, path=str(s), android=(s / 'android').is_dir()) for p in projs for s in [project.source(p)] if s},
         adapting=list(project.busy),
         splitting=list(project.splitting),
-        shooting=[],
+        shooting=list(shots.busy),
         digging=list(ideas.busy),
-        screens=[],
+        screens=[p for p in projs if shots.ready(p)],
         board=board.view() if start < len(items) or not since else None,
         update=updates.view(),
         now=time.time(),
@@ -282,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
         json_routes = {
             '/job', '/cancel', '/decision', '/effort', '/retry', '/finish',
             '/note', '/link', '/ledger', '/inspect', '/board', '/without',
-            '/ideas', '/kit',
+            '/ideas', '/kit', '/shots', '/open',
             '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
             '/projects/add', '/projects/remove',
         }
@@ -317,6 +318,9 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == '/ideas':
                     import ideas
                     return self.send(json.dumps({'id': ideas.ask(x['project'])}).encode('utf8'))
+                if self.path in ('/shots', '/open'):
+                    import shots
+                    return self.send(json.dumps({'id': shots.ask(x['id']) if self.path == '/shots' else shots.launch(x['project'])}).encode('utf8'))
                 if self.path == '/kit':
                     import kit
                     return self.send(json.dumps({'id': kit.start(str(x['name']))}).encode('utf8'))
@@ -535,13 +539,13 @@ def prepare() -> Server:
     journal.parent.mkdir(parents=True, exist_ok=True)
     if not journal.exists():
         record('Studio', 'Kurulum', 'AI Studio yerel sunucusu başlatıldı', f'http://{host}/')
-    import crew, ideas, jobs, ledger, review, rounds, updates
+    import crew, drift, ideas, jobs, ledger, review, rounds, updates
     rounds.restore()
     jobs.initialize()
     for p in jobs.projects():
         review.status(p)
         safely(ledger.publish, p)
-    for task in (jobs.worker, crew.pulse, ideas.watch, updates.worker, updates.sweep):
+    for task in (jobs.worker, crew.pulse, drift.watch, ideas.watch, updates.worker, updates.sweep):
         threading.Thread(target=task, daemon=True).start()
     return server
 
@@ -549,9 +553,10 @@ def prepare() -> Server:
 def finish() -> None:
     """Süren onay yazımı bitsin, sonra günlük kilitliyken alt süreçler kapansın:
     yarım kalan işler hata değil "yarıda kaldı" sayılır ve sonraki açılışta sürdürülebilir."""
-    import rounds
+    import rounds, shots
     lock.acquire(timeout=20)
     rounds.stop_all()
+    safely(shots.close)  # Panelin açtığı emülatör arkada kalmaz
     with contextlib.suppress(OSError):
         (platform_runtime.data_home() / 'server.json').unlink(missing_ok=True)
     print('AI Studio kapatıldı.', flush=True)

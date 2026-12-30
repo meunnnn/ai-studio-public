@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 DIST = ROOT / 'dist'
 PANEL_FILES = ('panel.html', 'app.css', 'app.js', 'LICENSE')
 MODULES = ('autopilot', 'board', 'config', 'crew', 'doctor', 'guard', 'hub', 'ideas', 'jobs', 'kit', 'ledger', 'platform_runtime',
-           'project', 'providers', 'recall', 'review', 'rounds', 'speech', 'studio', 'updates')
+           'project', 'providers', 'recall', 'review', 'rounds', 'checks', 'drift', 'shots', 'speech', 'studio', 'updates')
 
 
 def draw_icon(path: Path) -> None:

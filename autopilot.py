@@ -2,7 +2,7 @@
 import ast, json, re, shutil, subprocess, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 import jobs as j
-import board, config, crew, guard, hub, ledger, project, providers, review
+import board, checks as checks_, config, crew, guard, hub, ledger, project, providers, review, shots
 from studio import Path, lock, rows, safely
 from crew import Cancelled
 
@@ -219,6 +219,7 @@ def flow(job):
 
 
 def build_code(job, desk, ask, dev, rev, qa, plan_txt, reason):
+    threading.Thread(target=safely, args=(checks_.baseline, job['project'], desk), daemon=True).start()  # Önceki hatalar ajan çalışırken ölçülür
     answer, writer = ask('geliştirme', dev, 'Geliştirme', 'Plan: ' + plan_txt + '\nPlanı bu klasörde uygula.', reason, write_allowed=True)
     warn = ''
     authors = [writer]
@@ -226,9 +227,10 @@ def build_code(job, desk, ask, dev, rev, qa, plan_txt, reason):
     for i in range(2):
         if not project.changes(desk):
             break
-        checks = project.check(job['project'], desk, job['job'])
-        bad = project.broken(checks)
-        said = project.report_of(checks)
+        checks = checks_.check(job['project'], desk, job['job'])
+        bad = checks_.broken(checks)
+        said = checks_.report_of(checks)
+        j.event(job, 'Studio', 'Yerel kontrol', said + ('\n' + bad if bad else ''))
         diff = project.brief(desk, 14000)
         ways = {
             'Kod inceleme': 'Farkı ve ilgili dosyaları okuyarak yalnızca bu değişikliğin getirdiği gerçek hataları ara.',
@@ -236,7 +238,7 @@ def build_code(job, desk, ask, dev, rev, qa, plan_txt, reason):
         }
 
         def look(agent, role):
-            return ask(f'{role} {i + 1}', agent, role, f'{role} yap. {ways[role]} Kritik sorun varsa ilk satıra DÜZELT, yoksa GEÇTİ yaz. Ardından en çok 150 kelime. {SAY}\nPlan: {plan_txt}\nGeliştiren {writer}: {hub.clip(answer, 1500)}\nDeğişiklik:\n{diff}', avoid=authors, role=role) + (role,)
+            return ask(f'{role} {i + 1}', agent, role, f'{role} yap. {ways[role]} Kritik sorun varsa ilk satıra DÜZELT, yoksa GEÇTİ yaz. Ardından en çok 150 kelime. {SAY} Panel kontrolleri: {said}\nPlan: {plan_txt}\nGeliştiren {writer}: {hub.clip(answer, 1500)}\nDeğişiklik:\n{diff}', avoid=authors, role=role) + (role,)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             seen = list(pool.map(lambda x: look(*x), [(rev, 'Kod inceleme'), (qa, 'QA')]))
@@ -261,11 +263,17 @@ def build_code(job, desk, ask, dev, rev, qa, plan_txt, reason):
             answer += '\n\nGüvenlik düzeltmesi: ' + txt
             authors = [a for a in authors if a != writer] + [writer]
 
-        safe, _ = guard.run(job, desk, eye, mend)
+        safe, again = guard.run(job, desk, eye, mend)
+        if again:
+            checks = checks_.check(job['project'], desk, job['job'])
+            bad = checks_.broken(checks)
+            warn = '\n'.join(x for x in (warn, bad) if x)
+            j.event(job, 'Studio', 'Yerel kontrol', checks_.report_of(checks) + ('\n' + bad if bad else ''))
+    answer, screens = shots.route(answer)
     with lock:
         if not j.valid(job):
             return
-        made = any(e.get('pack') and e.get('job') == job['job'] for e in rows()) or (project.changes(desk) and project.propose(job, writer, desk, 'ekip', checks, warn, answer[:2500], guard=safe))
-        result = 'Kodda değişiklik gerekmedi.' if not made else 'Değişiklik Onaylar bölümünde kararını bekliyor.'
+        made = any(e.get('pack') and e.get('job') == job['job'] for e in rows()) or (project.changes(desk) and project.propose(job, writer, desk, 'ekip', checks, warn, answer[:2500], guard=safe, **({'screens': screens} if screens else {})))
+        result = 'Kodda değişiklik gerekmedi.' if not made else 'Değişiklik Onaylar bölümünde kararını bekliyor.' + (' İkinci kontrol açık bulgu bıraktı, onaylamadan önce oku.' if warn else '')
         j.event(job, 'Studio', 'Sonuç', result + '\n' + answer)
         j.event(job, 'Studio', 'Bitti', result)

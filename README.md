@@ -4,7 +4,10 @@
 
 - **Üyelik yok, sunucu yok:** Panel yalnızca kendi bilgisayarında (`127.0.0.1`) çalışır. İnternete üç durumda çıkılır: senin bağladığın yapay zekâ sağlayıcısına istek gönderirken, yeni sürüm var mı diye GitHub'a bakarken ve sen istersen ek paket indirirken. Sürüm denetiminde sana ait hiçbir bilgi gönderilmez; **Ayarlar** menüsünden kapatabilirsin.
 - **Kendi LLM'ini bağla:** Var olan CLI aboneliğini (`claude`, `codex`, `agy`) veya kendi API anahtarını kullan. Tek modelle de üç modelle de çalışır.
-- **Onaysız dosya değişmez:** Ajanlar kod klasörünün kopyasında çalışır. Farkı görüp onaylamadan gerçek dosyaların değişmez.
+- **Onaysız dosya değişmez:** Ajanlar kod klasörünün kopyasında çalışır. Farkı görüp onaylamadan gerçek dosyaların değişmez. İstersen paketin yalnızca bazı dosyalarını onaylarsın.
+- **Kontrollü değişiklik:** JavaScript ve TypeScript projelerinde tür denetimi, kod kuralları ve testler kendiliğinden çalışır; yalnızca değişikliğin getirdiği yeni hatalar gösterilir ve ajana bir kez düzelttirilir. Kod kuralları ve testler Codex CLI'nin korumalı alanında açılır, bu yüzden Codex kurulu değilse yalnızca tür denetimi yapılır.
+- **Kod değişince iş boşa gitmez:** Bekleyen bir değişiklik, başka bir değişiklik onaylanınca güncel koda uyarlanır. Panel dışında yaptığın değişiklikler de deftere yazılır.
+- **Önce ve sonra ekranı:** React Native projesinde Android emülatörü ve Codex CLI kuruluysa değişikliğin ekrandaki hali onay sayfasında yan yana görünür.
 - **Öneriler:** İşler sayfasındaki **Öneriler** sekmesinde **Şimdi araştır** dersen bağlı ajanlardan biri kodunu okuyup geliştirme önerir; kodda kanıtı bulunmayan öneri gösterilmez. Kendiliğinden günlük araştırma kapalı gelir, çünkü senin kotanı kullanır.
 - **Sesle yazma:** Mikrofon düğmesi sesini bu bilgisayarda yazıya çevirir. İlk kullanımda sorar ve yaklaşık 600 MB'lık modeli bir kez indirir. Mac'te önce Terminal'de `brew install whisper-cpp` gerekir.
 - **Ortak ekip defteri:** Bir modelin aldığı karar (`KARAR:`), bulduğu hata (`BULGU:`) veya itirazı (`İTİRAZ:`) diğer modellerin sonraki istemlerine eklenir.

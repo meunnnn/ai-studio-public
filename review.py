@@ -292,12 +292,14 @@ def fresh(p: str) -> dict:
     decided = {r['ref'] for r in items if r.get('ref')}
     now = {}
     result = {}
+    late = False
     for e in items:
         if e.get('project') != p or not e.get('proposal') or e['proposal'] in decided:
             continue
         name = e['file']
         if e.get('pack'):
             result[e['proposal']] = project.fresh(e)
+            late = late or not result[e['proposal']]
             continue
         if name not in now:
             try:
@@ -305,6 +307,9 @@ def fresh(p: str) -> dict:
             except (ValueError, OSError):
                 now[name] = None
         result[e['proposal']] = now[name] == e['revision']
+    if late:  # Kod değişmiş: bekleyen paket güncel koda uyarlanır
+        import drift
+        drift.follow_later(p)
     return result
 
 
@@ -322,6 +327,20 @@ def decide(x: dict) -> str:
         p = e['project']
         name = e['file']
         via = ' '.join(str(x.get('via') or '').split())[:60]
+        if key in project.splitting:
+            raise ValueError('Seçtiğin dosyalar denetleniyor, birazdan bitecek')
+        import drift
+        if action == 'Onayla' and x.get('files') is not None and e.get('pack'):
+            every = {f['path'] for f in e['files']}
+            chosen = set(x['files'])
+            if not chosen or not chosen <= every:
+                raise ValueError('En az bir dosya seç')
+            if chosen != every:  # Seçilenler tek başına da çalışmalı: önce denetlenir, sonra uygulanır
+                if project.clash(e):
+                    raise ValueError('Kod değişti. Değişiklik güncel koda uyarlanınca yeniden dene')
+                project.splitting.add(key)
+                threading.Thread(target=drift.split, args=(e, chosen, lambda new: decide(dict(id=new, action='Onayla', via=via))), daemon=True).start()
+                return 'Ayrılıyor'
         back = lambda: None
         if e.get('pack'):
             if action != 'Reddet':
@@ -351,4 +370,6 @@ def decide(x: dict) -> str:
         status(p)
         import ledger
         safely(ledger.publish, p)
+        if e.get('pack') and action != 'Reddet':
+            drift.follow_later(p)
         return action

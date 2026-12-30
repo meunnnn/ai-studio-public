@@ -13,10 +13,10 @@ LIST = [
     'Kodda, ayarda, testte veya yorumda açıkta gerçek şifre, anahtar ya da belirteç yok',
     'Parola ve kurtarma kodu yalnızca tuzlu, yavaş özetle saklanıyor; yanıta, günlüğe veya hata iletisine yazılmıyor',
     'Her sunucu ucu oturumu ve kaydın sahibini sunucuda denetliyor; başkasının verisi okunamıyor, değiştirilemiyor, silinemiyor',
-    'Anonim kullanıcının kimliği hiçbir yanıtta, listede, günlükte, hata iletisinde, dosya adında görünmüyor',
-    'Gereksiz kişisel veri toplanmıyor; üst veri kaydedilmeden temizleniyor',
-    'Dışarıdan gelen her veri doğrulanıyor: tür, uzunluk, dosya boyutu ve biçimi; sorgular parametreli',
-    'Oturum belirteci tahmin edilemez, süresi var, çıkışta geçersiz oluyor ve güvenli saklanıyor',
+    'Anonim kullanıcının kimliği hiçbir yanıtta, listede, günlükte, hata iletisinde, dosya adında veya sıralamadan anlaşılacak biçimde görünmüyor',
+    'Gereksiz kişisel veri toplanmıyor; fotoğraftaki konum ve cihaz bilgisi yüklenmeden veya kaydedilmeden siliniyor',
+    'Dışarıdan gelen her veri doğrulanıyor: tür, uzunluk, dosya boyutu ve biçimi; sorgular parametreli, dosya yolu kullanıcı metninden kurulmuyor',
+    'Oturum belirteci tahmin edilemez, süresi var, çıkışta sunucuda geçersiz oluyor ve cihazda güvenli saklanıyor',
     'Giriş, kayıt ve kurtarma denemeleri sınırlı; hata iletisi hesabın var olup olmadığını söylemiyor',
 ]
 ASK = (
@@ -33,6 +33,7 @@ RULES = [
     ('Açıkta erişim anahtarı', re.compile(r'\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_\w{30,}|\bgithub_pat_\w{30,}|\bsk-[\w-]{24,}|\bAIza[\w-]{30,}|\bxox[baprs]-[\w-]{10,}|\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}'), True),
     ('Koda yazılmış şifre veya gizli değer', re.compile(r'(?i)\b[\w-]*(?:password|passwd|parola|sifre|şifre|secret|api[_-]?key|access[_-]?token|private[_-]?key|pepper)[\w-]*[\'"]?\s*[:=]\s*' + VALUE), True),
     ('Bağlantı adresinde şifre', re.compile(r'\b[a-z][a-z0-9+]*://[^/\s:@\'"`]+:(?!\$\{)[^/\s:@\'"`]{3,}@'), True),
+    ('Gizli değer günlüğe yazılıyor', re.compile(r'(?i)\b(?:console\.\w+|print|log(?:ger)?(?:\.(?:log|info|warn|error|debug|write|trace))?)\s*\((?=[^)]*(?<![\'"\w])\w*(?:password|parola|token|secret|recovery|kurtarma)\w*\s*[,)}\].+])'), True),
     ('Sertifika denetimi kapatılmış', re.compile(r'rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED|setHostnameVerifier|TrustAllCerts'), True),
     ('Sorguya değişken metin olarak ekleniyor', re.compile(r'(?i)`\s*(?:select|insert|update|delete)\b[^`]*\$\{|[\'"]\s*(?:select|insert|update|delete)\b(?!\s*/)[^\'"]*[\'"]\s*\+'), True),
     ('Metin kod olarak çalıştırılıyor', re.compile(r'(?<![.\w])eval\s*\(|\bnew Function\s*\('), True),
@@ -40,8 +41,8 @@ RULES = [
     ('Şifresiz bağlantı (http)', re.compile(r'http://(?!localhost|127\.|10\.0\.2\.2|0\.0\.0\.0|192\.168\.|schemas\.|www\.w3\.|\$\{)[\w.-]+\.\w'), False),
 ]
 TESTS = re.compile(r'(?:^|/)(?:__tests__|tests?|e2e|fixtures|ornek|örnek)/|\.(?:test|spec)\.\w+$|(?:^|/)(?:package-lock\.json|yarn\.lock|README[^/]*|[^/]*\.md)$', re.I)
-PLACE = re.compile(r'(?:^|/)(?:server|sunucu|api|backend|auth|db|database|migrations?|sql|security)(?:/|\.\w+$)|(?:^|/)[^/]*(?:auth|login|logout|signin|signup|register|session|account|profile|token|password|recovery|user|member|oturum|uye|kullanici|hesap|profil|kimlik|sifre|sunucu|upload|yukle)[^/]*\.\w+$', re.I)
-WORD = re.compile(r'(?i)\b(?:password|parola|şifre|token|session|oturum|credential|recovery|authorization|bearer|cookie|exif|fetch\s*\(|createServer|DatabaseSync|bcrypt|scrypt|argon2)')
+PLACE = re.compile(r'(?:^|/)(?:server|sunucu|api|backend|auth|db|database|migrations?|sql|security)(?:/|\.\w+$)|(?:^|/)[^/]*(?:auth|login|logout|signin|signup|register|session|account|profile|token|password|recovery|anonym|user|member|oturum|uye|kullanici|hesap|profil|kimlik|sifre|sunucu|upload|yukle)[^/]*\.\w+$', re.I)
+WORD = re.compile(r'(?i)\b(?:password|parola|şifre|token|session|oturum|credential|recovery|authorization|bearer|cookie|exif|anonim|anonymous|fetch\s*\(|createServer|DatabaseSync|bcrypt|scrypt|argon2)')
 
 
 def scan(found):

@@ -1,6 +1,6 @@
 """Çapraz platform çalışma katmanı, sağlayıcı sözleşmesi, SSE UTF-8 akışı,
 dinamik ajan kadrosu, --doctor teşhisi ve yerel HTTP güvenlik başlığı testleri."""
-import contextlib, http.client, http.server, json, os, socket, subprocess, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
+import contextlib, http.client, http.server, json, os, socket, subprocess, sys, tempfile, threading, time, unittest, uuid, urllib.error, urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -767,6 +767,119 @@ class HardeningTests(unittest.TestCase):
         self.assertFalse(ideas.gate.locked())
         config.switch('auto_ideas', True)
         self.assertTrue(config.load()['auto_ideas'])
+
+    # ---- kontroller, uyarlama, dosya seçme, panel dışı değişiklik, ekran ----
+    LINES = ''.join(f'satir {i}\n' for i in range(1, 21))
+
+    def code_project(self, **files):
+        import config
+        self.P = 'Kod ' + uuid.uuid4().hex[:6]  # Günlük testler arasında ortak
+        config.add_project(self.P)
+        code = self.tmp / 'kod'
+        for name, text in {'a.txt': self.LINES, 'b.txt': 'eski\n', **files}.items():
+            (code / name).parent.mkdir(parents=True, exist_ok=True)
+            (code / name).write_bytes(text.encode())
+        config.set_project_code_path(self.P, str(code))
+        return code
+
+    def offer(self, job, edits):
+        """Ajanın kopyada yaptığı değişikliği onaya sunar."""
+        import project, studio
+        j = dict(job=job, project=self.P, thread=job)
+        studio.record('Kullanıcı', 'Sohbet', 'iş', 'Bir şey değiştir', phase='Sırada', mode='Görev', people=['Claude'], **j)
+        base = project.prepare(self.P, job, 'claude')
+        for name, text in edits.items():
+            (base / 'kod' / name).write_bytes(text.encode())
+        key = project.propose(j, 'Claude', base, 'Claude', note='Değişti')
+        studio.record('Studio', 'Sohbet', 'iş', 'Bitti', phase='Bitti', **j)
+        return key
+
+    def pack_of(self, key):
+        import studio
+        return next(e for e in studio.rows() if e.get('proposal') == key)
+
+    def test_waiting_change_is_adapted_to_new_code(self):
+        import drift, project, review, studio
+        code = self.code_project()
+        with mock.patch.object(drift, 'follow_later'):
+            first = self.offer(uuid.uuid4().hex[:10], {'a.txt': self.LINES.replace('satir 2\n', 'birinci\n')})
+            second = self.offer(uuid.uuid4().hex[:10], {'a.txt': self.LINES.replace('satir 19\n', 'ikinci\n')})
+            third = self.offer(uuid.uuid4().hex[:10], {'a.txt': self.LINES.replace('satir 2\n', 'cakisan\n')})
+            review.decide({'id': first, 'action': 'Onayla'})
+            self.assertFalse(project.fresh(self.pack_of(second)))
+            drift.follow(self.P)
+            new = next(e['next'] for e in studio.rows() if e.get('ref') == second)
+            self.assertTrue(self.pack_of(new)['adapted'])
+            self.assertFalse(any(e.get('ref') == third for e in studio.rows()), 'Aynı satıra dokunan değişiklik uyarlanmaz')
+            review.decide({'id': new, 'action': 'Onayla'})
+        text = (code / 'a.txt').read_text('utf8')
+        self.assertTrue('birinci' in text and 'ikinci' in text and 'satir 10' in text)
+
+    def test_chosen_files_are_checked_then_applied_alone(self):
+        import checks, drift, review, studio
+        code = self.code_project()
+        with mock.patch.object(drift, 'follow_later'):
+            key = self.offer(uuid.uuid4().hex[:10], {'a.txt': 'yeni a\n', 'b.txt': 'yeni b\n'})
+            for bad in ([], ['yok.txt']):
+                with self.assertRaises(ValueError):
+                    review.decide({'id': key, 'action': 'Onayla', 'files': bad})
+            drift.splitting.add(key)
+            with self.assertRaisesRegex(ValueError, 'denetleniyor'):
+                review.decide({'id': key, 'action': 'Reddet'})
+            fail = [dict(name='Testler', state='hata', new=['a bozuldu'], old=0)]
+            with mock.patch.object(checks, 'check', return_value=fail):
+                drift.split(self.pack_of(key), {'b.txt'}, lambda new: self.fail('Hatalı seçim uygulanmaz'))
+            self.assertEqual((code / 'b.txt').read_text('utf8'), 'eski\n')
+            self.assertIn('a bozuldu', self.pack_of(next(e['next'] for e in studio.rows() if e.get('ref') == key))['warn'])
+            key = self.offer(uuid.uuid4().hex[:10], {'a.txt': 'yeni a\n', 'b.txt': 'yeni b\n'})
+            drift.split(self.pack_of(key), {'b.txt'}, lambda new: review.decide({'id': new, 'action': 'Onayla'}))
+        self.assertEqual((code / 'b.txt').read_text('utf8'), 'yeni b\n')
+        self.assertEqual((code / 'a.txt').read_text('utf8'), self.LINES)
+        rest = studio.rows()[-3:]
+        self.assertTrue(any(e.get('part') and [f['path'] for f in e.get('files', [])] == ['a.txt'] for e in studio.rows() if e.get('pack')), rest)
+
+    def test_outside_changes_are_noticed_but_approved_ones_are_not(self):
+        import drift, project, review, studio
+        code = self.code_project()
+        with mock.patch.object(drift, 'follow_later'), mock.patch.object(drift, 'QUIET', 0):
+            self.assertEqual(drift.glance(self.P), [])
+            review.decide({'id': self.offer(uuid.uuid4().hex[:10], {'b.txt': 'onayli\n'}), 'action': 'Onayla'})
+            self.assertEqual([drift.glance(self.P), drift.glance(self.P)], [[], []], 'Onaylanan değişiklik panel dışı sayılmaz')
+            (code / 'a.txt').write_text('elle\n', 'utf8')
+            (code / '.env').write_text('SIR=1\n', 'utf8')
+            self.assertEqual([drift.glance(self.P), drift.glance(self.P)], [[], ['a.txt']])
+        e = next(e for e in studio.rows() if e.get('entry') == 'olay')
+        self.assertIn('+elle', project.view(e)[0]['diff'])
+
+    def test_checks_count_only_new_errors(self):
+        import checks, project
+        script = "const fs=require('fs');fs.readFileSync('a.txt','utf8').split('\\n').forEach((x,i)=>{if(x.startsWith('hata'))console.log(`a.txt(${i+1},1): error TS1: ${x}`)})"
+        self.code_project(**{'a.txt': 'hata eski\n', 'tsconfig.json': '{}', 'package.json': '{}', 'node_modules/typescript/bin/tsc': script})
+        if not checks.node():
+            self.skipTest('node yok')
+        base = project.prepare(self.P, '1' * 10, 'claude')
+        self.assertFalse((base / 'kod/node_modules').exists())
+        with mock.patch.object(checks, 'shield', return_value=[]):
+            self.assertEqual([(c['name'], c['state']) for c in checks.check(self.P, base)], [('Tür denetimi', 'önceden')])
+            (base / 'kod/a.txt').write_text('x\nhata eski\nhata yeni\n', 'utf8')
+            got = checks.check(self.P, base)
+        self.assertEqual((got[0]['state'], got[0]['new'], got[0]['old']), ('hata', ['a.txt:3 hata yeni'], 1))
+        self.assertIn('hata yeni', checks.broken(got))
+        out = json.dumps({'testResults': [{'name': '/x/a.test.js', 'status': 'failed', 'assertionResults': [{'status': 'failed', 'fullName': 'toplar', 'failureMessages': ['Expected 2']}]}]})
+        self.assertEqual(checks.jest(out)[0][1], 'a.test.js · toplar: Expected 2')
+
+    def test_screen_paths_and_safe_taps(self):
+        import project, shots
+        self.assertEqual(shots.route('Yaptım.\nEKRAN: Ayarlar > Profil.\nEKRAN: açılış\nSon'), ('Yaptım.\nSon', [['Ayarlar', 'Profil'], []]))
+        self.assertEqual(shots.route('düz'), ('düz', []))
+        code = self.code_project(**{'android/app/build.gradle': 'defaultConfig { applicationId "com.deneme" }'})
+        self.assertEqual(shots.package(code), 'com.deneme')
+        self.assertIn('EKRAN:', project.rules({'code': 'kod', 'project': self.P}, project.prepare(self.P, '1' * 10), True))
+        for word in ('Sil', 'Gönder', 'Delete account', 'Ekle'):
+            with mock.patch.object(shots, 'nodes', side_effect=AssertionError('Veri değiştiren düğme aranmaz')):
+                self.assertFalse(shots.tap('emulator-1', word))
+        with mock.patch.object(shots, 'adb', return_value='List\nR58 device\nemulator-5554 offline\n'), mock.patch.object(shots, 'tool', return_value=code / 'a.txt'):
+            self.assertEqual(shots.device(), '', 'Gerçek telefona dokunulmaz')
 
     def test_readme_prompts_match_the_app(self):
         import providers

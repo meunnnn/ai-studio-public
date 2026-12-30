@@ -2,7 +2,7 @@
 from studio import *
 from concurrent.futures import ThreadPoolExecutor
 import base64, contextlib, uuid
-import board, config, crew, guard, hub, ledger, platform_runtime, project, providers, recall, review, rounds, studio
+import board, checks as checks_, config, crew, guard, hub, ledger, platform_runtime, project, providers, recall, review, rounds, shots, studio
 from rounds import AgentError, CallError, JobError, call, check, names, off, stop
 from crew import Cancelled, OF
 
@@ -857,16 +857,45 @@ def carry(j):
                 event(j, n, 'Hata', str(err)[:300] if isinstance(err, ValueError) else type(err).__name__)
             return '', n
 
+    def news(n, names):
+        """Bu ajanın istemi gittikten sonra deftere giren ve onu bağlayan kayıtlar. names: değiştirdiği dosyalar."""
+        if j.get('share') is False:
+            return []
+        same = [e for e in rows() if e.get('job') == j['job'] and e.get('slot') == 'yanıt:' + n]
+        told = [no for e in same if e.get('phase') == 'Gönderildi' for no in e.get('ledger') or []]
+        return ledger.late(j['project'], max((e['who'] for e in same if e.get('phase') == 'Yanıt'), default=n), told, names)
+
     def build_one(n):
         if not providers.capabilities(n)['workspace_tools']:
             turn(n, 'yanıt', 'Görevi metin veya kod önerisi olarak yanıtla. API ile bağlısın: kod klasörünü göremezsin, görmediğin dosya için tahmin yürütme.', base=None)
             return
         try:
             base = project.prepare(j['project'], j['job'], n, project.earlier(j, n))
+            threading.Thread(target=safely, args=(checks_.baseline, j['project'], base), daemon=True).start()  # Önceki hatalar ajan çalışırken ölçülür
             ans, by = turn(n, 'yanıt', 'Görevi yap.', base=base, write_allowed=True)
             if not ans or not project.changes(base) or any(e.get('pack') and e.get('job') == j['job'] and e.get('slot') == n for e in rows()):
                 return
-            checks = project.check(j['project'], base, j['job'])
+            checks = checks_.check(j['project'], base, j['job'])
+            bad, fresh = checks_.broken(checks), news(n, project.changes(base))
+            if bad or fresh:
+                with lock:
+                    if not valid(j):
+                        raise Cancelled()
+                    if bad:
+                        event(j, 'Studio', 'Yerel kontrol', checks_.report_of(checks) + '\n' + bad, slot=n)
+                    if fresh:
+                        event(j, 'Studio', 'Haber', by + ' çalışırken deftere ' + ', '.join('#' + str(x['no']) for x in fresh) + ' eklendi. Değişikliğini buna göre gözden geçiriyor.', slot=n)
+                ask = []
+                if bad:
+                    ask.append('Yaptığın değişiklikten sonra panelin kontrolleri şu yeni hataları buldu. Nedenini bul ve klasörde düzelt:\n' + bad)
+                if fresh:
+                    ask.append('Sen çalışırken ekip defterine şunlar eklendi. Değişikliğini bunlara göre gözden geçir, uymayan yer varsa klasörde düzelt, yoksa tek cümleyle neden uyduğunu yaz:\n' + '\n'.join(f"#{x['no']} {x['text']}" for x in fresh))
+                fix, fixer = turn(by, 'düzeltme', '\n'.join(ask), base=base, write_allowed=True)
+                if fix:
+                    ans, by = ans + ('\n\nDüzeltme: ' if bad else '\n\n') + fix, fixer
+                if not project.changes(base):
+                    return
+                checks = checks_.check(j['project'], base, j['job'])
 
             def eye(step):
                 peers = [x for x in config.active_agents() if x != by and providers.capabilities(x)['workspace_tools']]
@@ -881,13 +910,17 @@ def carry(j):
                 if fix:
                     ans, by = ans + '\n\nGüvenlik düzeltmesi: ' + fix, who
 
-            safe, _ = guard.run(j, base, eye, mend_, ' ' + n if len(a) > 1 else '')
+            safe, again = guard.run(j, base, eye, mend_, ' ' + n if len(a) > 1 else '')
+            if again:
+                checks = checks_.check(j['project'], base, j['job'])
             if not project.changes(base):
                 return
+            ans, screens = shots.route(ans)
             with lock:
                 if not valid(j):
                     raise Cancelled()
-                project.propose(j, by, base, n, checks, project.broken(checks), ans[:2500], guard=safe)
+                event(j, 'Studio', 'Yerel kontrol', checks_.report_of(checks), slot=n)
+                project.propose(j, by, base, n, checks, checks_.broken(checks), ans[:2500], guard=safe, **({'screens': screens} if screens else {}))
         except guard.Held:
             raise
         except (OSError, ValueError) as err:
@@ -1047,6 +1080,7 @@ def worker():
         try:
             launch()
             board.tick()
+            shots.tick()
         except Exception as error:
             print('Kuyruk hatası:', type(error).__name__, error, file=sys.stderr)
             time.sleep(2)
