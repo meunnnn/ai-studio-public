@@ -170,6 +170,27 @@ API_ENV_PATTERN = re.compile(
 NESTED_ENV_PATTERN = re.compile(r'^(?:CLAUDE(?!_CONFIG_DIR$|_CODE_OAUTH_TOKEN$|_CODE_GIT_BASH_PATH$)|_PYI_|_MEI)', re.I)
 
 
+def used_model(agent: str, session: str) -> str:
+    """CLI'nin bu oturumda gerçekten kullandığı model. Codex ve Antigravity bunu yanıtta değil kendi oturum kaydında yazar."""
+    if not re.fullmatch(r'[\w-]{8,64}', session or ''):
+        return ''
+    try:
+        if agent == 'Codex':
+            home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex') / 'sessions'
+            days = sorted(home.glob('*/*/*'), reverse=True)[:2]  # Gece yarısını aşan iş dünkü klasörde kalır
+            logs = [f for d in days for f in d.glob(f'*{session}.jsonl')]
+            found = [json.loads(x)['payload'].get('model') for f in logs for x in f.read_text('utf8', 'replace').splitlines() if '"turn_context"' in x[:200]]
+        elif agent == 'Gemini':
+            logs = sorted((Path.home() / '.gemini/antigravity-cli/log').glob('cli-*.log'), reverse=True)[:12]
+            text = next((t for f in logs for t in [f.read_text('utf8', 'replace')] if session in t), '')
+            found = re.findall(r'Resolving model ([\w.-]+)', text)
+        else:
+            return ''
+        return str(found[-1] or '')[:80] if found else ''
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ''
+
+
 def isolated_cli_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     """CLI abonelik modunda ortamda unutulmuş API anahtarlarının ücretli çağrı tetiklemesini önler."""
     ensure_search_path()

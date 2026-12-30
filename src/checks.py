@@ -78,9 +78,17 @@ def eslint(out: str) -> list:
     return found
 
 
-def jest(out: str) -> list:
+NO_TESTS = 'test yok'  # Araç kurulu ama çalışacak test yok: geçti sayılmaz
+
+
+def jest(out: str) -> list | str:
     found = []
-    for f in json.loads(out[out.index('{'):])['testResults']:
+    if 'No tests found' in out:
+        return NO_TESTS
+    said_ = json.loads(out[out.index('{'):])
+    if not said_['testResults']:
+        return NO_TESTS
+    for f in said_['testResults']:
         name = Path(f['name']).name
         bad = [a for a in f.get('assertionResults', []) if a.get('status') == 'failed']
         for a in bad:
@@ -186,7 +194,9 @@ def check(p: str, base: Path, job: str = '') -> list:
     before = baseline(p, base, job)
     out = []
     for name, found in probe(base / 'kod', spot, job).items():
-        old = before.get(name)
+        if found == NO_TESTS:
+            continue
+        old = [] if before.get(name) == NO_TESTS else before.get(name)
         if found is None or found and old is None:  # Önceki hali ölçülemeyen kontrol hata saymaz
             out.append(dict(name=name, state='çalışmadı', new=[], old=len(old or [])))
             continue

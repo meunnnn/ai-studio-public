@@ -241,7 +241,7 @@ def start(key):
         return jobs.submit(dict(
             project=x['project'],
             mode='Autopilot' if team else 'Görev',
-            people=[lead or roles.first(x['project'], area) or free[0]],
+            people=free if team else [lead or roles.first(x['project'], area) or free[0]],
             text=x['text'],
             name=x['title'],
             todo=key,

@@ -258,7 +258,9 @@ def submit(x: dict) -> str:
             raise ValueError('Önce bir proje oluşturun.')
         p, m, a, s = x['project'], x['mode'], x.get('people') or [], checked(x['text'], 3500)
         if m == 'Autopilot':
-            a = list(enabled)
+            a = [n for n in enabled if n in a] if a else list(enabled)
+            if len(enabled) >= 2 > len(a):
+                raise ValueError('Autopilot için en az 2 ajan seçin: biri yazar, diğeri inceler.')
             if len(a) < 2:
                 raise ValueError('Autopilot için en az 2 LLM bağlayın; tek ajanla çalışmak için Görev modunu seçin.')
         elif m == 'Hedef':
@@ -267,7 +269,7 @@ def submit(x: dict) -> str:
         area = roles.known(p, x.get('area')) or roles.guess(p, s)
         if x.get('auto') and m == modes[0]:
             if not roles.saved(p):
-                raise ValueError('Önce İşler sayfasındaki Ekip ve roller bölümünden rolleri kaydet')
+                raise ValueError('Önce Ekip ve roller ekranından rolleri kaydet')
             a = [roles.called(s) or roles.first(p, area)]
         a = [n for n in a if n in enabled]
         min_need = 1 if m in (modes[0], modes[4]) else 2
@@ -366,6 +368,7 @@ class Stream:
         self.last = ''
         self.error = ''
         self.session = ''
+        self.model = ''
         self.step = None
 
     def add(self, txt: str) -> None:
@@ -390,6 +393,8 @@ class Stream:
         if not isinstance(d, dict):
             return
         kind = d.get('type') or d.get('event')
+        if kind in ('system', 'init') and isinstance(d.get('model'), str):  # Claude ve Gemini CLI modeli başta bildirir
+            self.model = d['model'][:80]
         if kind == 'stream_event':
             delta = (d.get('event') or {}).get('delta') or {}
             if delta.get('type') == 'text_delta':
@@ -485,6 +490,9 @@ def discard(f: Path) -> None:
             if not wait:
                 raise
             time.sleep(wait)
+
+
+used: dict = {}  # (iş, ajan) -> CLI'nin bildirdiği model
 
 
 def request(j: dict, n: str, prompt: str, level: str, spot: dict) -> tuple[str, str]:
@@ -603,6 +611,7 @@ def dispatch(j: dict, n: str, prompt: str, level: str, copies: list[Path], strea
             answer = (out_file.read_text('utf8') if out_file.exists() else '').strip() or stream.last
         if not answer or len(answer) > max(40000, 2 * len(j.get('original') or '')):
             raise ValueError('Geçersiz yanıt uzunluğu')
+        used[(key, n)] = stream.model or platform_runtime.used_model(n, stream.session)
         return (project.plain(answer, j['room']) if j.get('room') else answer), (session if n == 'Claude' else stream.session)
 
 
@@ -699,6 +708,7 @@ def perform(j, slot, who, make, heirs=(), level='low', phase='Gönderildi', pati
                 ensure(j, n)
                 ans, sid = generate({**j, **where} if where else j, n, prompt, level)
             crew.well(n)
+            model = used.pop((j['job'], n), '')
             if not j.get('file'):
                 ans, name = board.titled(ans)
             with lock:
@@ -708,7 +718,7 @@ def perform(j, slot, who, make, heirs=(), level='low', phase='Gönderildi', pati
                 event(
                     j, n, 'Yanıt', ans, slot=slot, seconds=round(time.monotonic() - start_t, 2),
                     session=sid, received=info.get('context', []), effort=level,
-                    **({'model': info['model']} if 'model' in info else {}),
+                    **({'model': model or info['model']} if 'model' in info else {}),
                     **({'revision': j['revision']} if j.get('revision') else {}),
                     **extra,
                 )

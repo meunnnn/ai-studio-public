@@ -206,6 +206,7 @@ if 'Edit' in ' '.join(args):
     f.write_bytes(f.read_bytes().replace(b'eski', b'yeni'))
 say = lambda d: print(json.dumps(d), flush=True)
 if name == 'claude':
+    say(dict(type='system', subtype='init', model='claude-gercek-1'))
     say(dict(type='result', subtype='success', is_error=False, result='Yanıt: ğüşiöç', session_id='s'))
 elif name == 'codex':
     pathlib.Path(args[args.index('-o') + 1]).write_text('Yanıt: ğüşiöç', 'utf8')
@@ -771,6 +772,50 @@ class HardeningTests(unittest.TestCase):
         self.assertFalse(ideas.gate.locked())
         config.switch('auto_ideas', True)
         self.assertTrue(config.load()['auto_ideas'])
+
+    # ---- dışarıdan gelen QA bulguları ----
+    def test_autopilot_keeps_to_chosen_agents(self):
+        import config, jobs
+        P = config.add_project('Seçim ' + uuid.uuid4().hex[:6])
+        for n in config.ALL_AGENTS:
+            config.update_provider(n, mode='cli', cli_path=self.fake_cli(n.lower()), enabled=True)
+
+        def crew_of(people):
+            key = jobs.submit(dict(project=P, mode='Autopilot', people=people, text='Düzelt'))
+            got = next(j for j in jobs.active() if j['job'] == key)['people']
+            jobs.cancel(key)
+            return got
+        self.assertEqual(crew_of(['Claude', 'Codex']), ['Codex', 'Claude'])
+        self.assertEqual(crew_of([]), config.ALL_AGENTS)
+        with self.assertRaisesRegex(ValueError, 'en az 2 ajan'):
+            crew_of(['Claude'])
+
+    def test_real_model_name_is_recorded(self):
+        import jobs, platform_runtime
+        self.ask('Claude', 'claude')
+        self.assertEqual(jobs.used.pop(('is-claude', 'Claude')), 'claude-gercek-1')
+        sid = '01a2c817-9a4b-7af1-a25f-57c6c6c5bf5d'
+        day = self.tmp / 'codex/sessions/2026/12/30'
+        day.mkdir(parents=True)
+        (day / f'rollout-x-{sid}.jsonl').write_text(json.dumps({'type': 'turn_context', 'payload': {'model': 'gpt-gercek'}}) + '\n', 'utf8')
+        logs = self.tmp / '.gemini/antigravity-cli/log'
+        logs.mkdir(parents=True)
+        (logs / 'cli-1.log').write_text(f'Resolving model gemini-gercek-low\nCreated conversation {sid}\n', 'utf8')
+        with mock.patch.dict(os.environ, CODEX_HOME=str(self.tmp / 'codex')), mock.patch.object(Path, 'home', return_value=self.tmp):
+            self.assertEqual(platform_runtime.used_model('Codex', sid), 'gpt-gercek')
+            self.assertEqual(platform_runtime.used_model('Gemini', sid), 'gemini-gercek-low')
+            for bad in ('', '*', '../../x', sid[:-1] + 'e'):
+                self.assertEqual(platform_runtime.used_model('Codex', bad), '')
+
+    def test_no_tests_is_not_a_passed_test(self):
+        import checks
+        self.assertEqual(checks.jest('No tests found, exiting with code 0'), checks.NO_TESTS)
+        self.assertEqual(checks.jest('{"testResults": []}'), checks.NO_TESTS)
+        with (mock.patch.object(checks, 'modules', return_value=self.tmp), mock.patch.object(checks, 'baseline', return_value={'Testler': checks.NO_TESTS}),
+              mock.patch.object(checks, 'probe', return_value={'Testler': checks.NO_TESTS})):
+            self.assertEqual(checks.check('P', self.tmp), [])
+            checks.probe.return_value = {'Testler': [('a', 'a bozuk')]}
+            self.assertEqual(checks.check('P', self.tmp)[0]['new'], ['a bozuk'], 'Değişiklikle gelen bozuk test yeni hatadır')
 
     # ---- ekip ve roller ----
     def test_roles_route_work_and_decide_who_takes_over(self):
