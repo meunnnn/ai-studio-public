@@ -44,8 +44,8 @@
       "bytes": 3847
     },
     "docs/SURUMLER.md": {
-      "sha256": "f18f5dadd9e1c40a6b41f8380f21bf9d19d67730e0401d8d7afbecb463613289",
-      "bytes": 2393
+      "sha256": "d71647ad53b877bfd648a539d8ed352aaf36a7814013e7889d0aae1c3cdc17e6",
+      "bytes": 2618
     },
     "src/autopilot.py": {
       "sha256": "549f051fe86d243a0df66545e5cc35c9660f9dfead5f5f11ffcbd1f1d5809552",
@@ -76,8 +76,8 @@
       "bytes": 4859
     },
     "src/drift.py": {
-      "sha256": "6c2e7b98a52c8e38b9ed7b6bb121a72f6162cbefc6c2dd47a3dc91687f19773b",
-      "bytes": 13999
+      "sha256": "7972b918646ae387d674d6b2860953fdbd86c9cd7c236b869e204efb9cc20ed0",
+      "bytes": 15670
     },
     "src/guard.py": {
       "sha256": "df5d27fbe4a961257d4898172f57812c25f7597c6da992839819f6ea29cf8fb8",
@@ -92,8 +92,8 @@
       "bytes": 9865
     },
     "src/jobs.py": {
-      "sha256": "615024eecef33893f90cfcefc6b35dc15098e87163c3c4b380fd2c97da5b24d4",
-      "bytes": 65996
+      "sha256": "ce1ed906cb60a3009ec3f8262fc5bb776d8e9edfef9f6f71275f76cda22df397",
+      "bytes": 66215
     },
     "src/kit.py": {
       "sha256": "048cae0fdae57a6a5c5b8f168e44ed60baad3f93e46caf6db845075ab337aed7",
@@ -148,8 +148,8 @@
       "bytes": 4156
     },
     "src/studio.py": {
-      "sha256": "ef138e3e41a9cd3089544df3d8699ef8fb2c3f086a147dde673d6a89bb201778",
-      "bytes": 29935
+      "sha256": "4420c7c87e5d838ababa6d594310c9499ef328bad7c99d1740c7f287ce656054",
+      "bytes": 30116
     },
     "src/terminal.py": {
       "sha256": "acbf3bd1342f48bf4c43ff81c3e318084d53502941d7a6b8b32fd1d804afc750",
@@ -168,8 +168,8 @@
       "bytes": 2970
     },
     "tests/test_runtime_and_providers.py": {
-      "sha256": "ed54340268b27cb9303c395215ac086c563e3ffc49b3c7650351cdf24b72e395",
-      "bytes": 75107
+      "sha256": "6ae1054f47fc0af8b1e718896137d6de0237e4cda995a0d8da3ed94f69060b6f",
+      "bytes": 77303
     },
     "tools/build_app.py": {
       "sha256": "6ed5003fb1e14a37a162882fcb4c6eac2ca815d874e84d4b96d2035e76698ec0",
@@ -184,12 +184,12 @@
       "bytes": 131
     },
     "web/app.css": {
-      "sha256": "0a0e8a8bd8ee52bb23602f6ea40acac201bafc1eb502d33493388ca546c339fe",
-      "bytes": 29999
+      "sha256": "62a01d9a96b3ea5b308a831e9a8727c48b9d531c82ed8b2d8b0df291f104df0d",
+      "bytes": 30684
     },
     "web/app.js": {
-      "sha256": "1eff9abd76bcb359615ded536bc467cc56e85f181e5429fde5f56d6f26e571bd",
-      "bytes": 146960
+      "sha256": "8d31d0103da699bfc2363ab17002016f32e606ae7a39b19d690c8d6f736f7aaa",
+      "bytes": 151888
     },
     "web/panel.html": {
       "sha256": "2b949c8b5ce09d06075d51d442d79b7e309946fd8e74765bc7766a273c7ead66",

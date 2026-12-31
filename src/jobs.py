@@ -999,7 +999,8 @@ def carry(j):
                 since = [e for e in items[past['at'] + 1:] if e.get('project') == j['project']]
                 said, told_now, over = hub.pack([e for e in since if e in history and e['who'] != who], hub.HISTORY, hub.full)
                 picks = {e['proposal']: e for e in items if e.get('proposal') and e.get('thread') == j['thread']}
-                verdicts = [f"{picks[e['ref']]['who']} · {picks[e['ref']]['file']}: {e['decision']}" for e in since if e.get('ref') in picks and e.get('decision')]
+                verdicts = [f"{picks[e['ref']]['who']} · {picks[e['ref']]['file']}: {e['decision']}" for e in since if e.get('ref') in picks and e.get('decision') in ('Onayla', 'Reddet', 'Geri al')]
+                verdicts += [f"Kullanıcı {e['file']} değişikliğinin önceki bir sürümüne döndü. Klasörde o sürüm duruyor, sonra yaptıkların yok." for e in since if e.get('back')]
                 news_text, nos = ledger.fresh(j['project'], who, past['told']) if talk else ('', [])
                 return (
                     f"{j['job']} Bu konuşmayı kaldığın yerden sürdürüyorsun. Önceki kurallar ve YAZ: biçimleri geçerli. Türkçe yanıtla. "
@@ -1066,7 +1067,7 @@ def carry(j):
         if j.get('share') is False:
             return []
         same = [e for e in rows() if e.get('job') == j['job'] and e.get('slot') == 'yanıt:' + n]
-        told = [no for e in rows() if e.get('thread') == j['thread'] and e.get('phase') == 'Gönderildi' and e.get('slot') == 'yanıt:' + n for no in e.get('ledger') or []]
+        told = [no for e in rows() if e.get('thread') == j['thread'] and e.get('phase') == 'Gönderildi' and e.get('target') == n for no in e.get('ledger') or []]
         return ledger.late(j['project'], max((e['who'] for e in same if e.get('phase') == 'Yanıt'), default=n), told, names)
 
     def build_one(n):

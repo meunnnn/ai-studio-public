@@ -9,6 +9,8 @@ Güncelleme isteğe bağlıdır. Zorunlu olması için başlığa `zorunlu` yaz:
 - Süren konuşma: aynı konuşmada ajan önceki oturumunu hatırlar, dosyaları baştan okumaz; yalnızca yeni olanlar gönderilir
 - Araya girme: ajan çalışırken yeni mesaj gönderirsen iş durur ve kaldığı yerden yeni mesajına göre sürer
 - Görev modu tek ajanla açılır, daha hızlıdır ve kotayı bir kez harcar. İstersen daha çok ajan seçersin
+- Satır yorumu: onay ekranında bir satıra tıklayıp yorum yazarsın, yorumların tek mesajla ajana gider
+- Önceki sürümler: bekleyen değişikliğin sonraki mesajlarla yenilenen eski hallerine tek düğmeyle dönersin
 - Ajan yetkisi: proje menüsünden her proje için yalnızca okuma, düzenleme ya da komut çalıştırma izni verirsin. Komut izniyle ajanlar testleri kendisi çalıştırıp sonucunu gösterir
 - Çalıştır düğmesi: projenin sunucusunu, emülatörünü ve uygulamasını tek tıkla açar, günlüğünü gösterir, hatayı ekibe sorabilirsin
 - Ajanlar internette arama yapıp sayfa okuyabilir: mesajda bağlantı ya da araştırma isteği varsa kendiliğinden açılır, tek tıkla kapatılır

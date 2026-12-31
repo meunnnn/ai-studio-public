@@ -89,6 +89,41 @@ def split(e: dict, names: set, decide) -> None:
         splitting.discard(e['proposal'])
 
 
+# ---- bekleyen değişikliğin önceki sürümüne dönme ----
+def step_back(key: str) -> str:
+    """Konuşmada sonraki mesajla yenilenmiş bir değişikliği yeniden bekleyen değişiklik yapar. Gerçek kod etkilenmez."""
+    import jobs
+
+    def pair():
+        items = rows()
+        packs_ = {e['proposal']: e for e in items if e.get('pack')}
+        e, nexts = packs_.get(key), {r['ref']: r.get('next') for r in items if r.get('ref') and r.get('next')}
+        last = key
+        while last in nexts:
+            last = nexts[last]
+        now_ = packs_.get(last)
+        if not e or not now_ or last == key or decided(last) or e.get('part') or now_.get('part'):
+            raise ValueError('Bu sürüme artık dönülemez')
+        j = order_of(now_)
+        if not j or any(x['thread'] == j['thread'] for x in jobs.active()):
+            raise ValueError('Bu konuşmadaki iş henüz bitmedi.')
+        if last in busy or last in splitting:
+            raise ValueError('Değişiklik şu an güncelleniyor, birazdan yeniden dene')
+        if not project.fresh(e):
+            raise ValueError('Kod bu sürümden sonra değişti, artık dönülemez')
+        return e, now_, j
+
+    e, now_, j = pair()
+    base = prepare(e['project'], j['job'], 'geri' + uuid.uuid4().hex[:6], e)
+    with lock:
+        if pair()[1]['proposal'] != now_['proposal']:
+            raise ValueError('Değişiklik bu arada yenilendi, yeniden dene')
+        return propose(
+            j, e['who'], base, now_.get('slot', 'ekip'), e.get('checks') or (), e.get('warn', ''), e['body'],
+            instead=now_, back=key, **{k: e[k] for k in ('guard', 'screens') if e.get(k)},
+        )
+
+
 # ---- bekleyen değişikliği güncel koda uyarlama ----
 def adapt(e: dict) -> bool:
     """Başka bir değişiklik onaylanınca bekleyen paket boşa gitmez. Uyarlanamazsa False."""

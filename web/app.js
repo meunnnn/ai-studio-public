@@ -905,7 +905,7 @@ function outsideCard(list){
 async function showChange(list){
  const got=await Promise.all(list.slice(-8).reverse().map(async e=>{try{const r=await fetch('/pack/'+e.change);return [e,r.ok?await r.json():null]}catch{return [e,null]}}));
  const d=dialog('wideone','Panel dışındaki değişiklikler',h('div',{class:'rowed'},h('b',{class:'grow',text:'Panel dışındaki değişiklikler'}),button('Kapat',()=>d.close(),'btn')),got.map(([e,l])=>h('section',{class:'diff'},h('header',{},h('span',{text:stamp(e.at)})),l?fileDiffs(l):h('p',{class:'mut small about',text:'Fark okunamadı.'}))))}
-const fileDiffs=(list,box)=>list.map((f,i)=>h('details',{open:list.length<4||!i},h('summary',{},box&&box(f),h('span',{class:'grow',text:f.path}),h('span',{class:'mut',text:(f.kind==='değişti'?'':f.kind+' · ')+plus([f.add,f.cut])})),f.binary?h('p',{class:'mut small about',text:'Görsel veya ikili dosya, farkı gösterilemiyor.'}):diffLines(f.diff)));
+const fileDiffs=(list,box,on)=>list.map((f,i)=>h('details',{open:list.length<4||!i},h('summary',{},box&&box(f),h('span',{class:'grow',text:f.path}),h('span',{class:'mut',text:(f.kind==='değişti'?'':f.kind+' · ')+plus([f.add,f.cut])})),f.binary?h('p',{class:'mut small about',text:'Görsel veya ikili dosya, farkı gösterilemiyor.'}):diffLines(f.diff,on,f.path)));
 /* Hedef planı: önce onay, sonra ilerleme */
 const SAID={bekliyor:'Sırada',sürüyor:'Yapılıyor',onayda:'Onayını bekliyor',kaldı:'Yarıda kaldı',bitti:'Bitti',atlandı:'Atlandı',kapandı:'Atlandı',reddedildi:'Uygulanmadı'};
 const picker=(value,fn,label)=>h('select',{'aria-label':label,class:'slim',onchange:e=>fn(e.target.value)},[TEAM,...activeAgents()].map(n=>h('option',{value:n,text:n,selected:n===value})));
@@ -1067,9 +1067,49 @@ function drawApprovals(){
     h('div',{class:'foot'},h('span',{class:'mut small grow',text:s==='Bekliyor'?(j?clip(title(j),110):'')+(j?' · ':'')+'Onayladıktan sonra geri alabilirsin.':s==='Eskidi'?(e.pack?'Kod':'Dosya')+' bu öneriden sonra değişti, artık uygulanamaz.':s==='Ayrılıyor'?'Seçtiğin dosyalar tek başına denetleniyor. Sorun yoksa birazdan uygulanır, kalanlar ayrı öneri olur.':s==='Uyarlanıyor'?'Kod değişti. Panel bu değişikliği güncel koda uyarlıyor, birazdan yenisi gelecek.':s+(vias.get(e.proposal)?' · '+vias.get(e.proposal):'')}),
      (s==='Bekliyor'||s==='Eskidi')&&button('Reddet',reject,'btn'),
      s==='Bekliyor'&&e.pack&&activeAgents().length>1&&!n.looks.length&&!n.looking&&!running(j?.thread)&&button('Başka ajana incelet',inspect,'btn'),
-     (s==='Bekliyor'||s==='Eskidi')&&button(s==='Eskidi'&&e.pack?'Güncel kodla yeniden yap':'Düzeltme iste',()=>revise(e),'btn'),s==='Bekliyor'&&button(approveText(e),()=>decide('Onayla'),'btn main',{id:'approve',disabled:e.pack&&!picked(e).length}),s==='Uygulandı'&&button('Geri al',()=>decide('Geri al'),'btn'))]:(wait.length>0||past)&&h('p',{class:'mut',text:'Listeden bir öneri seç.'}))))}
+     (s==='Bekliyor'||s==='Eskidi')&&button(s==='Eskidi'&&e.pack?'Güncel kodla yeniden yap':reviseText(e),()=>s==='Bekliyor'&&remarksOf(e.proposal).length?sendRemarks(e):revise(e),'btn',{id:'reviseButton'}),s==='Bekliyor'&&button(approveText(e),()=>decide('Onayla'),'btn main',{id:'approve',disabled:e.pack&&!picked(e).length}),s==='Uygulandı'&&button('Geri al',()=>decide('Geri al'),'btn'))]:(wait.length>0||past)&&h('p',{class:'mut',text:'Listeden bir öneri seç.'}))))}
  put('v-onaylar',kids)}
-const diffLines=t=>h('div',{class:'code',tabindex:0},t.split('\n').map(l=>h('div',{class:l[0]==='+'?'add':l[0]==='-'?'del':l.startsWith('@@')?'at':'',text:l||' '})));
+const lineClass=l=>l[0]==='+'?'add':l[0]==='-'?'del':l.startsWith('@@')?'at':'';
+/* Satır yorumları: gönderilene kadar yalnızca burada durur */
+const remarks=new Map(),remarksOf=id=>remarks.get(id)||[];
+function diffLines(t,e,path){
+ if(!e)return h('div',{class:'code',tabindex:0},t.split('\n').map(l=>h('div',{class:lineClass(l),text:l||' '})));
+ let a=0,b=0;const spots=[],kids=[];
+ for(const l of t.split('\n')){
+  const m=/^@@ -(\d+)\S* \+(\d+)/.exec(l),row=h('div',{class:lineClass(l),text:l||' '});kids.push(row);
+  if(m){a=+m[1];b=+m[2];continue}if(!a&&!b||l[0]==='\\')continue;
+  const spot={path,old:l[0]==='-',line:l[0]==='-'?a:b,code:l.slice(1)};if(l[0]!=='+')a++;if(l[0]!=='-')b++;
+  row.classList.add('remarkable');spots.push([row,spot]);
+  for(const r of remarksOf(e.proposal))if(r.path===path&&r.line===spot.line&&r.old===spot.old)kids.push(remarkView(e,r))}
+ const find=new Map(spots);
+ return h('div',{class:'code',tabindex:0,onclick:x=>{const row=x.target.closest('.remarkable');if(row&&find.has(row)&&!String(getSelection()))writeRemark(e,row,find.get(row))}},kids)}
+function setRemarks(e,list){list.length?remarks.set(e.proposal,list):remarks.delete(e.proposal);const b=$('reviseButton');if(b)b.textContent=reviseText(e)}
+const reviseText=e=>{const n=remarksOf(e.proposal).length;return n?(n>1?n+' yorumu':'Yorumu')+' gönder':'Düzeltme iste'};
+const remarkView=(e,r)=>{const box=h('div',{class:'remark'},h('span',{class:'grow',text:r.text}),button(ic('x',14),()=>{setRemarks(e,remarksOf(e.proposal).filter(x=>x!==r));box.remove()},'icon',{'aria-label':'Yorumu sil'}));return box};
+function writeRemark(e,row,spot){
+ if(row.nextElementSibling?.matches('form.remark'))return row.nextElementSibling.querySelector('textarea').focus();
+ const f=h('textarea',{rows:2,maxlength:500,placeholder:'Bu satır için ne değişsin?','aria-label':spot.path+' '+spot.line+'. satır için yorum'});
+ const save=()=>{const text=f.value.trim();if(!text)return f.focus();const r={...spot,text};setRemarks(e,[...remarksOf(e.proposal),r]);box.replaceWith(remarkView(e,r))};
+ f.onkeydown=x=>{if(x.key==='Escape'){x.stopPropagation();box.remove()}else if(x.key==='Enter'&&!x.shiftKey&&!x.isComposing){x.preventDefault();save()}};
+ const box=h('form',{class:'remark',onsubmit:x=>{x.preventDefault();save()}},f,h('div',{class:'rowed'},h('button',{type:'submit',class:'btn main',text:'Yorum ekle'}),button('Vazgeç',()=>box.remove(),'btn')));
+ row.after(box);f.focus();box.scrollIntoView({block:'center'})}
+async function sendRemarks(e){
+ const j=jobs.get(e.job),list=remarksOf(e.proposal),who=activeAgents().includes(e.who)?e.who:activeAgents()[0];if(!j||!who)return;
+ if(blocking(j.thread))return toast('Bu konuşmada iş sürüyor, bitince gönder.');
+ const text='Hazırladığın değişikliğe satır yorumlarım var. Hepsini uygula:\n'+list.map((r,i)=>(i+1)+'. '+r.path+':'+r.line+(r.old?' (silinen satır)':'')+' `'+clip(r.code.trim(),100)+'`\n'+r.text).join('\n');
+ if(text.length>3400)return toast('Yorumlar tek mesaja sığmıyor. Birkaçını silip iki seferde gönder.');
+ const foot=document.querySelector('#v-onaylar .foot');if(foot?.inert)return;if(foot)foot.inert=true;
+ const id=await act('job',{project:e.project,text,mode:'Görev',people:[who],thread:j.thread,share:j.start.share!==false,code:true,web:false});if(foot)foot.inert=false;
+ if(id){remarks.delete(e.proposal);S.view='sohbet';go('#job='+id);loop()}}
+/* Aynı değişikliğin sonraki mesajlarla yenilenmiş eski sürümleri, yeniden eskiye */
+function versionsOf(e){
+ const out=[],seen=new Set([e.proposal]);let grew=true;
+ while(grew){grew=false;for(const [old,next] of renewed)if(seen.has(next)&&!seen.has(old)){seen.add(old);grew=true;const p=data.events.find(x=>x.proposal===old);if(p?.pack&&!p.part)out.push(p)}}
+ return out.sort((a,b)=>data.events.indexOf(b)-data.events.indexOf(a))}
+async function showVersion(p){
+ const r=await fetch('/pack/'+p.proposal).then(r=>r.ok?r.json():null).catch(()=>null);
+ const d=dialog('wideone','Önceki sürüm',h('div',{class:'rowed'},h('b',{class:'grow',text:'Önceki sürüm · '+stamp(p.at)}),button('Kapat',()=>d.close(),'btn')),r?h('section',{class:'diff'},fileDiffs(r)):h('p',{class:'mut',text:'Fark okunamadı.'}))}
+const versionList=(e,list)=>h('details',{},h('summary',{text:'Önceki sürümler · '+list.length}),h('ul',{class:'plainlist'},list.map(p=>h('li',{class:'rowed'},h('span',{class:'grow',text:stamp(p.at)+' · '+p.who+' · '+p.files.length+' dosya '+plus(sum(p))}),button('Farkı gör',()=>showVersion(p),'btn'),button('Bu sürüme dön',async()=>{if(running(jobs.get(e.job)?.thread))return toast('Bu konuşmada iş sürüyor, bitince dön.');if(await act('back',{id:p.proposal})){remarks.delete(e.proposal);await freshen();draw();toast('Bekleyen değişiklik o sürüme döndü. Kodun değişmedi.')}},'btn')))));
 /* Kanıt: testler, güvenlik, ikinci görüş, ekranın öncesi ve sonrası */
 const verdictOf=t=>/^\W*GEÇTİ/.test(t)&&!/DÜZELT/.test(t.split('\n')[0]);
 function proof(state,name,text,more){
@@ -1092,12 +1132,12 @@ function evidence(e,j,n){
  return h('div',{class:'proofs'},!ran&&h('div',{class:'notice uyarı',role:'note'},h('b',{},ic('alert',17),'Kod çalıştırılmadı, yalnızca okundu'),h('p',{text:(test?'Testler çalıştırılamadı.':'Bu projede panelin çalıştırabildiği test yok.')+' Ajanlar kodu okuyarak değerlendirdi. Onaylamadan önce ne değiştiğine bak, uyguladıktan sonra kendin dene.'})),rows)}
 const GUARD=['Açıkta şifre yok','Parola güvenli saklanıyor','Yetki sunucuda denetleniyor','Anonim kimlik gizli','Fotoğraf ve kişisel veri temiz','Gelen veri doğrulanıyor','Oturum güvenli','Deneme sınırı var'];
 function packView(e,j,n){
- loadPack(e.proposal);const list=packs.get(e.proposal),waiting=propState(e)==='Bekliyor';
+ loadPack(e.proposal);const list=packs.get(e.proposal),waiting=propState(e)==='Bekliyor',older=waiting&&!e.part?versionsOf(e):[];
  const box=waiting&&e.files.length>1?f=>h('input',{type:'checkbox',class:'tick','aria-label':f.path+' onaya dahil',checked:!leftOut.get(e.proposal)?.has(f.path),onchange:x=>{const o=leftOut.get(e.proposal)||new Set();x.target.checked?o.delete(f.path):o.add(f.path);leftOut.set(e.proposal,o);const b=$('approve');if(b){b.textContent=approveText(e);b.disabled=!picked(e).length}}}):null;
  return h('section',{class:'diff','aria-label':'Değişiklikler'},h('header',{},h('span',{text:j?nameOf(j.thread):e.files.length+' dosyada değişiklik'}),j&&button('Konuşmayı aç',()=>openThread(j.thread))),
-  h('div',{class:'about'},h('h3',{text:'Ne değişti, neden'}),e.adapted&&h('p',{class:'small',text:'Bu değişiklik hazırlandıktan sonra kod değişti. Panel ikisini birleştirdi ve kontrolleri yeniden çalıştırdı.'}),e.part&&h('p',{class:'small',text:'Seçimin sonrasında ayrılan dosyalar. Açıklama değişikliğin tamamı içindir.'}),e.body?md(e.body):h('p',{class:'mut',text:'Ajan açıklama yazmadı.'}),h('h3',{text:'Kanıt'}),evidence(e,j,n),e.files.some(f=>f.path.split('/').at(-1)==='package.json')&&h('p',{class:'small',text:'Paket listesi değişiyor. Onayladıktan sonra kod klasöründe npm install çalıştırman gerekir.'}),
-   h('h3',{text:e.files.length+' dosya'+(box?' · istemediğinin işaretini kaldır':'')})),
-  list?.error?h('div',{class:'about rowed'},h('span',{class:'mut small',text:'Fark okunamadı.'}),button('Tekrar dene',()=>{packs.delete(e.proposal);loadPack(e.proposal);draw()})):list?fileDiffs(list,box):h('p',{class:'mut small about',text:'Fark yükleniyor…'}))}
+  h('div',{class:'about'},h('h3',{text:'Ne değişti, neden'}),e.adapted&&h('p',{class:'small',text:'Bu değişiklik hazırlandıktan sonra kod değişti. Panel ikisini birleştirdi ve kontrolleri yeniden çalıştırdı.'}),e.part&&h('p',{class:'small',text:'Seçimin sonrasında ayrılan dosyalar. Açıklama değişikliğin tamamı içindir.'}),e.body?md(e.body):h('p',{class:'mut',text:'Ajan açıklama yazmadı.'}),h('h3',{text:'Kanıt'}),evidence(e,j,n),e.files.some(f=>f.path.split('/').at(-1)==='package.json')&&h('p',{class:'small',text:'Paket listesi değişiyor. Onayladıktan sonra kod klasöründe npm install çalıştırman gerekir.'}),waiting&&older.length>0&&versionList(e,older),
+   h('h3',{text:e.files.length+' dosya'+(box?' · istemediğinin işaretini kaldır':'')+(waiting&&j?' · yorum için satıra tıkla':'')})),
+  list?.error?h('div',{class:'about rowed'},h('span',{class:'mut small',text:'Fark okunamadı.'}),button('Tekrar dene',()=>{packs.delete(e.proposal);loadPack(e.proposal);draw()})):list?fileDiffs(list,box,waiting&&j&&e):h('p',{class:'mut small about',text:'Fark yükleniyor…'}))}
 function revise(e){
  if($('draft').value.trim()&&!confirm('Yazdığın taslağın yerine düzeltme isteği gelsin mi?'))return;
  if(e.pack){ // Aynı konuşma, bekleyen değişikliğin üzerinden sürer

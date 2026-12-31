@@ -254,6 +254,14 @@ textarea:not(#draft){width:100%;border-radius:10px;border:1px solid var(--line);
 .diff header>span:first-child{min-width:0;overflow-wrap:anywhere}
 .diff .code{max-height:56vh;overflow:auto;padding:12px 0;font:14px/1.65 Consolas,ui-monospace,monospace}
 .diff .code div{white-space:pre;padding:1px 16px;min-width:max-content}
+.diff .code .remarkable{cursor:pointer}
+.diff .code .remarkable:hover{outline:1px solid currentColor;outline-offset:-1px}
+.diff .code .remark,.diff .code .remark div{white-space:pre-wrap;min-width:0;font-family:inherit}
+.diff .code .remark{position:sticky;left:12px;width:min(560px,100% - 24px);box-sizing:border-box;margin:6px 12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--p2);overflow-wrap:anywhere}
+.diff .code .remark .icon{min-height:28px;height:28px}
+.diff .code div.remark{display:flex;gap:8px;align-items:flex-start}
+.diff .code .remark textarea{width:100%;box-sizing:border-box;margin-bottom:6px}
+.diff .code .remark .rowed{padding:0}
 .diff .add{background:#20362a}.diff .del{background:#40272a}.diff .at{color:var(--mut)}
 .pack ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}.pack li{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 .diff .about{padding:14px 16px 4px}.diff .about .md{font-size:15px}.diff .about p{margin:6px 0}

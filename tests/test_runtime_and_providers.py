@@ -1152,6 +1152,46 @@ class HardeningTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 jobs.steer(dict(job=long['job'], text='Geç kaldı'))
 
+    def test_pending_change_can_go_back_to_an_earlier_version(self):
+        import config, drift, jobs, project, review, studio
+        code = self.code_project(**{'a.js': 'let a = 1\n'})
+        config.update_provider('Claude', mode='cli', cli_path=self.fake_cli('claude'), enabled=True)
+        prompts = []
+
+        def request(j, n, prompt, level, spot):
+            prompts.append(prompt)
+            f = Path(j['room']) / 'a.js'
+            f.write_text(f.read_text('utf8') + f'let b{len(prompts)} = 0\n', 'utf8')
+            return 'Tamam.', 'oturum'
+
+        def turn(text, **x):
+            key = jobs.submit(dict(project=self.P, mode='Görev', people=['Claude'], text=text, code=True, **x))
+            j = next(j for j in jobs.active() if j['job'] == key)
+            with self.assertRaises(ValueError):
+                drift.step_back(packs()[0] if packs() else 'yok')  # İş sürerken sürüm değişmez
+            jobs.drive(j)
+            return key
+        packs = lambda: [e['proposal'] for e in studio.rows() if e.get('pack') and e['project'] == self.P]
+        proposed = lambda key: (project.packs() / key / 'sonra/a.js').read_text('utf8')
+        with mock.patch.object(jobs, 'request', request), mock.patch.object(jobs, 'ensure'):
+            first = turn('Bir')
+            turn('İki', thread=first)
+            one, two = packs()
+            self.assertEqual(proposed(two), 'let a = 1\nlet b1 = 0\nlet b2 = 0\n')
+            with self.assertRaises(ValueError):
+                drift.step_back(two)
+            back = drift.step_back(one)
+            self.assertEqual(proposed(back), 'let a = 1\nlet b1 = 0\n')
+            self.assertEqual((code / 'a.js').read_text('utf8'), 'let a = 1\n', 'Gerçek kod değişmez')
+            self.assertTrue(drift.decided(two))
+            self.assertFalse(drift.decided(back))
+            turn('Üç', thread=first)
+            self.assertIn('önceki bir sürümüne döndü', prompts[-1])
+            self.assertEqual(proposed(packs()[-1]), 'let a = 1\nlet b1 = 0\nlet b3 = 0\n')
+            review.decide(dict(id=packs()[-1], action='Onayla'))
+            with self.assertRaises(ValueError):
+                drift.step_back(two)
+
     def test_run_button_opens_and_closes_the_app(self):
         import config, runner, shots
         code = self.code_project(**{'server/package.json': '{"scripts":{"start":"x","local":"y"}}', 'package.json': '{"scripts":{"dev":"vite"}}'})
