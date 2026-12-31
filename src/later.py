@@ -58,7 +58,9 @@ def add(x: dict) -> str:
 
 def send(one: dict) -> str:
     """Önce iş açılır, sonra sıradan düşer: arada hata olursa mesaj kaybolmaz."""
-    key = jobs.submit(dict(one['spec'], project=one['project'], thread=one['thread'], text=one['text']))
+    # Sıra dosyası yazılamadan panel kapandıysa iş zaten açılmıştır; aynı mesaj ikinci kez gönderilmez
+    key = next((e['job'] for e in reversed(rows()) if e.get('later') == one['id']), '')
+    key = key or jobs.submit(dict(one['spec'], project=one['project'], thread=one['thread'], text=one['text'], later=one['id']))
     save([i for i in items() if i['id'] != one['id']])
     return key
 

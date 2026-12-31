@@ -335,7 +335,7 @@ def submit(x: dict) -> str:
                 raise ValueError('Bu projede ajanlar yalnızca okuyabilir. Proje menüsündeki Ajan yetkisi bölümünden değiştir veya kodu bu işten çıkar')
         if x.get('inspect'):
             code['inspect'] = str(x['inspect'])
-        code.update({k: x[k] for k in ('name', 'todo', 'lead', 'goal', 'via', 'steer', 'before') if x.get(k)})
+        code.update({k: x[k] for k in ('name', 'todo', 'lead', 'goal', 'via', 'steer', 'before', 'later') if x.get(k)})
         if x.get('web') if isinstance(x.get('web'), bool) else WEB.search(s):
             code['web'] = True
         if area and m in (modes[0], modes[3]) and not x.get('inspect'):
@@ -591,12 +591,11 @@ used: dict = {}  # (iş, ajan) -> CLI'nin bildirdiği model
 spent: dict = {}  # (iş, ajan) -> yanıta kadar harcanan token
 
 
-def already(n: str, session: str | None, old: dict) -> dict:
-    """Codex sürdürülen oturumda baştan beri harcananı bildirir; önceki yanıtlarda sayılanlar düşülür."""
-    if n != 'Codex' or not session:
-        return {}
-    past = [e['tokens'] for e in rows() if e.get('who') == n and e.get('session') == session and e.get('tokens')]
-    return {k: sum(t.get(k, 0) for t in [*past, old]) for k in ('read', 'cached', 'wrote')}
+totals: dict = {}  # Codex oturumu -> CLI'nin bildirdiği son toplam
+
+
+def already(session: str | None) -> dict:
+    return next((e['total'] for e in reversed(rows()) if session and e.get('session') == session and e.get('total')), {})
 
 
 def request(j: dict, n: str, prompt: str, level: str, spot: dict) -> tuple[str, str]:
@@ -607,10 +606,12 @@ def request(j: dict, n: str, prompt: str, level: str, spot: dict) -> tuple[str, 
     finally:
         if stream.tokens:
             old = spent.get((j['job'], n), {})
-            past = already(n, j.get('resume'), old)
-            now = {k: v - past.get(k, 0) for k, v in stream.tokens.items()}
-            if min(now.values()) < 0:
-                now = stream.tokens
+            now = stream.tokens
+            if n == 'Codex':  # Sürdürülen oturumda baştan beri harcananı bildirir; önceden sayılan düşülür
+                past = totals.get(j.get('resume')) or already(j.get('resume'))
+                less = {k: v - past.get(k, 0) for k, v in now.items()}
+                totals[stream.session] = stream.tokens
+                now = less if min(less.values()) >= 0 else now
             spent[(j['job'], n)] = {k: v + old.get(k, 0) for k, v in now.items()}
         for f in copies:
             safely(discard, f)
@@ -904,6 +905,7 @@ def perform(j, slot, who, make, heirs=(), level='low', phase='Gönderildi', pati
                     **({'model': model or info['model']} if 'model' in info else {}),
                     **({'commands': did[-30:]} if did and where else {}),
                     **({'tokens': cost} if cost else {}),
+                    **({'total': totals[sid]} if n == 'Codex' and sid in totals else {}),
                     **({'revision': j['revision']} if j.get('revision') else {}),
                     **extra,
                 )
@@ -1307,7 +1309,9 @@ def mend():
 def ready():
     if crew.pause_file().exists():
         return []
-    return [j for j in active() if j['job'] not in broken and not (j['job'] in threads and threads[j['job']].is_alive())]
+    # Durdurulan iş tam kapanmadan aynı konuşmanın yenisi başlamaz: ikisi aynı klasörde çalışır
+    busy = {t.talk for t in threads.values() if t.is_alive()}
+    return [j for j in active() if j['job'] not in broken and j['thread'] not in busy]
 
 
 def launch():
@@ -1316,6 +1320,7 @@ def launch():
         threads.pop(key)
     for j in ready():
         t = threads[j['job']] = threading.Thread(target=drive, args=(j,), daemon=True, name='iş-' + j['job'])
+        t.talk = j['thread']
         t.start()
         end = time.monotonic() + 0.5
         while t.is_alive() and time.monotonic() < end and not crew.lined(j['job']):

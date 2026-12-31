@@ -1,7 +1,7 @@
 {
   "package": "ai-studio-public",
   "edition": "V1.0-public",
-  "file_count": 51,
+  "file_count": 78,
   "files": {
     ".gitattributes": {
       "sha256": "73dc3ca1c78ddaaca010a1436ffcf90d07a8c770eae44ffee3f49c7e4cba55bf",
@@ -32,20 +32,128 @@
       "bytes": 5744
     },
     "README.md": {
-      "sha256": "3d78f8ef63581d00ee7d538d9aac9989ea73ec6c21c42954a72384c92998970a",
-      "bytes": 13148
+      "sha256": "6a68bac3f39e17138c854e838b44265780e10149525562c203c64631d8d849ca",
+      "bytes": 14000
     },
     "docs/CONTRIBUTING.md": {
       "sha256": "55bfb59545b475ef2e8f5c9001c46d820b78fb00e9be1b2e5c3540f8e82dda42",
       "bytes": 1428
     },
     "docs/SECURITY.md": {
-      "sha256": "058f9f27d0ce010dc502bfaf407820361959e7b26984736c356b59b73664f435",
-      "bytes": 4169
+      "sha256": "4de713147471c2c82a4ef3cf1f911bd94a201a440f301788bcc400d200ed2807",
+      "bytes": 5387
     },
     "docs/SURUMLER.md": {
-      "sha256": "f858948f9e44822758708b3bac9bdf3df36ee8964465cfe1ccb69592ac4693ae",
-      "bytes": 2932
+      "sha256": "6a26d0f5d7ef9b699de32ec555b584c9ce3ffba3ff84b140ffdcb76a1431f381",
+      "bytes": 3653
+    },
+    "docs/kalite/01-internet-kod-inceleme.md": {
+      "sha256": "e827be216b455a4b64a49d256bbb421b2fc6512564fcafd792d31d2e2eeb0c02",
+      "bytes": 969
+    },
+    "docs/kalite/01-internet-qa.md": {
+      "sha256": "8bb4d4cd82639fe62cf6c7d9a49bc86f86cc8c48be832121bd608b2c51823ae2",
+      "bytes": 966
+    },
+    "docs/kalite/02-calistir-kod-inceleme.md": {
+      "sha256": "b704a927aa66077459c571e2fe41e0f2ab58801613673dbfcc69af3a318f1b5f",
+      "bytes": 1094
+    },
+    "docs/kalite/02-calistir-qa.md": {
+      "sha256": "491a5f645586fc6b965414b072e75472e7396efe07823dfc4140541adb359e8d",
+      "bytes": 1227
+    },
+    "docs/kalite/03-ajan-yetkisi-kod-inceleme.md": {
+      "sha256": "340568295737887b485f16cf18311cbf6d56017bb99a48c1230a079b096368d6",
+      "bytes": 1257
+    },
+    "docs/kalite/03-ajan-yetkisi-qa.md": {
+      "sha256": "c42fb686f51d8381211fa6c9c690bc2e91c8453fb10d81260ebdc1c3a4ddbd42",
+      "bytes": 1449
+    },
+    "docs/kalite/04-suren-konusma-kod-inceleme.md": {
+      "sha256": "dcdce6b065257790402babfc82e6b012d0ae052a0f4b3865aaec535841b8ba6d",
+      "bytes": 1062
+    },
+    "docs/kalite/04-suren-konusma-qa.md": {
+      "sha256": "d52cda8ce2b210cbe1508fea5c796d53e5dcfdbe11085b664d9f2e049d3c62a7",
+      "bytes": 1108
+    },
+    "docs/kalite/05-hizli-gorev-kod-inceleme.md": {
+      "sha256": "6a08d11f51c0e72f162778111f9ad7de490cadfcb79d7a2ac04bacd246d2ef52",
+      "bytes": 768
+    },
+    "docs/kalite/05-hizli-gorev-qa.md": {
+      "sha256": "7ae21c1e7ab5099d040539ac6280824134f0e86f91507a47d9bfcea21fa5cea4",
+      "bytes": 735
+    },
+    "docs/kalite/06-araya-girme-ve-sira-kod-inceleme.md": {
+      "sha256": "f2213661e7100f8fa42f61f54c0f0fa72aac48b4a43206b01fb3f521ada53595",
+      "bytes": 1793
+    },
+    "docs/kalite/06-araya-girme-ve-sira-qa.md": {
+      "sha256": "ebb027fab7d72f5ec1a865ed7dd51f4b5f4d7d10bbfc04988bc2deb9a123440d",
+      "bytes": 1144
+    },
+    "docs/kalite/07-satir-yorumu-ve-surumler-kod-inceleme.md": {
+      "sha256": "9296cbee016949a44f3787c6ad1bb662a47dbd0d2c62dbca99f052c6e0ff2316",
+      "bytes": 915
+    },
+    "docs/kalite/07-satir-yorumu-ve-surumler-qa.md": {
+      "sha256": "4c9d38c03a165a3fefffa411ebaf77d8fca6d0420ada121214dd9ece72fcd03a",
+      "bytes": 816
+    },
+    "docs/kalite/08-paralel-is-kod-inceleme.md": {
+      "sha256": "394897924215000484b9616543895b22b829dc294236e9d3345426fde78be6dc",
+      "bytes": 796
+    },
+    "docs/kalite/08-paralel-is-qa.md": {
+      "sha256": "66db27f66f59b95d66ed26acb176b629bb710d0ecc8a5b4b13bcaa361c3841d6",
+      "bytes": 874
+    },
+    "docs/kalite/09-canli-adimlar-kod-inceleme.md": {
+      "sha256": "d56a27735426762d48561b142549a8a2f336ba144ccab102dcbded846c67ab22",
+      "bytes": 795
+    },
+    "docs/kalite/09-canli-adimlar-qa.md": {
+      "sha256": "d606876c1b2136681333722100a3fc8013fcf81a6f1a0b08c298db920dbaf680",
+      "bytes": 756
+    },
+    "docs/kalite/10-token-sayaci-kod-inceleme.md": {
+      "sha256": "3c325e4a7d01f8010afe523ee7cc7b8b401f9a63061755b46186c4141b8b7637",
+      "bytes": 921
+    },
+    "docs/kalite/10-token-sayaci-qa.md": {
+      "sha256": "7fcc4e834aebe266b4487720e7c1c258cdf5a7f1f6d8816794e795eae8a453f2",
+      "bytes": 896
+    },
+    "docs/kalite/11-terminal-kod-inceleme.md": {
+      "sha256": "924118fb62f31dc0a4edda84d341e12f43bc55e11dead433eb1373ce7778bc99",
+      "bytes": 1140
+    },
+    "docs/kalite/11-terminal-qa.md": {
+      "sha256": "685733d96a240cece63c9a250843658c405469a4f952ed849c9810e560f9c5fd",
+      "bytes": 950
+    },
+    "docs/kalite/12-onizleme-kod-inceleme.md": {
+      "sha256": "9be2f5c786b3eca2f2231dda464891541197f7174864849d2cea488b4fc96496",
+      "bytes": 735
+    },
+    "docs/kalite/12-onizleme-qa.md": {
+      "sha256": "9a4fc89efd10d50ebdbe51be8f7528519bb2d88f6f6b7f6774ba17762760cb53",
+      "bytes": 914
+    },
+    "docs/kalite/13-telefon-kod-inceleme.md": {
+      "sha256": "0839afe69eef35acad38a9d3b5555fa9a5b646befd5a01cae1f0fa9192c195de",
+      "bytes": 1297
+    },
+    "docs/kalite/13-telefon-qa.md": {
+      "sha256": "941260383bedf54c09c573c53f87c1d864b95381960dc658057a1d1bcbc74da2",
+      "bytes": 1359
+    },
+    "docs/kalite/README.md": {
+      "sha256": "55de0da52a50248d77e605a191f4966d3d4d666a97eb6d4ca2883183e528c3d0",
+      "bytes": 1871
     },
     "src/autopilot.py": {
       "sha256": "549f051fe86d243a0df66545e5cc35c9660f9dfead5f5f11ffcbd1f1d5809552",
@@ -92,24 +200,24 @@
       "bytes": 9865
     },
     "src/jobs.py": {
-      "sha256": "3edfb49c29ad6926addda3fb7e7b934c0a89f7fc7445592f19b4be5bdb13277d",
-      "bytes": 68486
+      "sha256": "87c75c386618717b8b68925c8060b66551dc09baa223d1c9408cffa11d943ae7",
+      "bytes": 68761
     },
     "src/kit.py": {
       "sha256": "048cae0fdae57a6a5c5b8f168e44ed60baad3f93e46caf6db845075ab337aed7",
       "bytes": 6568
     },
     "src/later.py": {
-      "sha256": "c9d4dba07f88495c0a9b9e3359aec8b7c48bd49da9b4cbb960c319f540883eb9",
-      "bytes": 3842
+      "sha256": "8d2744631b3797348c827f7678a2a5f14621870a31fd171877f99f6255f2149d",
+      "bytes": 4069
     },
     "src/ledger.py": {
       "sha256": "b96ae6d5fa8465d9e8648ff4338df44a10b8db4bbe1d229d63990141e09d6d8d",
       "bytes": 22515
     },
     "src/phone.py": {
-      "sha256": "f9fe0dceb1c3ddc454010fd1bfffad96f0ca6a7cbca20fc3d5e55ee3454f989c",
-      "bytes": 9818
+      "sha256": "7e71b277149b77e864f63a5591168236054e73f0ff033afacfbd181cd1122973",
+      "bytes": 9939
     },
     "src/platform_runtime.py": {
       "sha256": "7da4ff0239dea72abc015524af98a25a5d40e595134d9860535fd007429df8c7",
@@ -140,16 +248,16 @@
       "bytes": 15093
     },
     "src/runner.py": {
-      "sha256": "9e03ec2e0c691b24a1b43bfb1a0215e6ee2b4d4f791884ed19636cbf78df76dd",
-      "bytes": 18490
+      "sha256": "a649648613e9104595c2fbd36f6f965fdaea828c5c033ba9a444f647cc1c6a59",
+      "bytes": 18708
     },
     "src/sense.py": {
       "sha256": "757ac618d4317a812b8955a8c6d606ec98e5e473d0521d5a648839e40e9ca84c",
       "bytes": 8788
     },
     "src/shell.py": {
-      "sha256": "0f192e41c7077ca075df56bf7594e4f80286c7fa18911ac527d7ba06ec7fb7fc",
-      "bytes": 6905
+      "sha256": "b1c3990ef76a4818b3bd4a2e0fc577b9faeed33e3149a36e4d84bcf7e81e8252",
+      "bytes": 7227
     },
     "src/shots.py": {
       "sha256": "aa97c7675808af6f5a5a75f67a75924e00802cae49b280b0341a8257cc632266",
@@ -168,7 +276,7 @@
       "bytes": 9962
     },
     "src/updates.py": {
-      "sha256": "4baf7c5ad9213b036b0660a13fd507def038b3debc208f1f48d1c19b255e842c",
+      "sha256": "5901a048e1bdc275d57223694c1a246e9c7271a13db4f7580e1228af3d1f0fbd",
       "bytes": 13965
     },
     "studio.py": {
@@ -180,16 +288,16 @@
       "bytes": 2970
     },
     "tests/test_runtime_and_providers.py": {
-      "sha256": "61b0f127e2864dd49995f92e27d29d68cec97d08d61ce7b7379c045e439010d1",
-      "bytes": 94204
+      "sha256": "982bc20a6edfad2dcaf48c36c64350fa863fdd772f256993aa3bbc40fb9d5cf2",
+      "bytes": 96693
     },
     "tools/build_app.py": {
       "sha256": "6ed5003fb1e14a37a162882fcb4c6eac2ca815d874e84d4b96d2035e76698ec0",
       "bytes": 7896
     },
     "tools/export_public.py": {
-      "sha256": "fc3a48ce88f1759a4aa446e68ba3d47c2c5738e2a9309e1add0e8421d1f12bec",
-      "bytes": 9565
+      "sha256": "419b3680117078c4e31947d3dafa111db3fb0e0c521377448be2e570ee27030f",
+      "bytes": 10784
     },
     "tools/requirements-app.txt": {
       "sha256": "c1b06eba52cdf89d51e369476f4441e72b66febb8b3a930e4160da13870a11e0",
@@ -200,8 +308,8 @@
       "bytes": 32494
     },
     "web/app.js": {
-      "sha256": "9df5a44b55afd314a3d71a7a9dec4f77559cfff8c44fd2d883f12284e37a2d26",
-      "bytes": 163192
+      "sha256": "9d3fa2b8394f91a034e495e2de60d37e1f292733cf87166c23a6bdd8137bde2f",
+      "bytes": 164078
     },
     "web/panel.html": {
       "sha256": "9f2e3e923c4fc6b758ec9e423ab41aa97ba81af5db31ec343096c0ca93966a78",

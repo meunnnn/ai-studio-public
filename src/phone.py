@@ -9,7 +9,9 @@ DAYS = 30        # Eşlenen telefon bu kadar gün hatırlanır
 CODE_LIFE = 300  # Kodun ömrü (saniye)
 TRIES = 5
 GET = re.compile(r'/(?:|app\.js|app\.css|events|files|fresh|ledger|images/[\w.]+|videos/[\w.]+|pack/[a-f0-9]+)')
-POST = {'/job', '/steer', '/later', '/cancel', '/note', '/effort', '/retry', '/finish', '/without', '/upload/image'}
+POST = {'/job', '/steer', '/later', '/cancel', '/note', '/effort', '/retry', '/finish', '/without', '/upload/image',
+        '/board', '/ledger', '/inspect'}
+DECIDE = {'/decision', '/back'}  # Yalnızca kullanıcı telefondan onayı açtıysa
 now: dict = dict(server=None, ip='', port=0, code='', until=0.0, wrong=0, why='')
 guard = threading.RLock()
 
@@ -109,7 +111,7 @@ class Remote(studio.Handler):
                 return self.send_error(403)
             if self.path == '/pair':
                 return self.join()
-            allowed = self.path in POST or self.path == '/decision' and config.load()['phone']['approve']
+            allowed = self.path in POST or self.path in DECIDE and config.load()['phone']['approve']
             if not self.inside() or not allowed:
                 return self.send_error(403)
             self.headers.replace_header('Origin', 'http://' + studio.host)

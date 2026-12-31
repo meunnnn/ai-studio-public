@@ -1139,10 +1139,20 @@ class HardeningTests(unittest.TestCase):
 
             long = job('UZUN iş')
             worker = jobs.threads[long['job']] = threading.Thread(target=jobs.drive, args=(long,), daemon=True)
+            worker.talk = long['thread']
             worker.start()
             self.assertTrue(running.wait(10))
             key = jobs.steer(dict(job=long['job'], text='KISALT'))
             self.assertFalse(worker.is_alive())
+            slow = threading.Event()
+            old = jobs.threads['yavas'] = threading.Thread(target=slow.wait, args=(10,), daemon=True)
+            old.talk = long['job']
+            old.start()
+            self.assertNotIn(key, [j['job'] for j in jobs.ready()], 'Eski iş kapanmadan aynı klasörde yenisi başlamaz')
+            slow.set()
+            old.join()
+            jobs.threads.pop('yavas')
+            self.assertIn(key, [j['job'] for j in jobs.ready()])
             new = next(j for j in jobs.active() if j['job'] == key)
             self.assertEqual((new['thread'], new['steer']), (long['job'], long['job']))
             jobs.drive(new)
@@ -1254,6 +1264,18 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(s.tokens, dict(read=1000, cached=800, wrote=5))
         say(type='result', result='ok', usage=dict(input_tokens='x', output_tokens=-4))
         self.assertEqual(s.tokens, dict(read=1000, cached=800, wrote=5), 'Bozuk sayı eskisini ezmez')
+        turns = iter([dict(read=100, cached=50, wrote=10), dict(read=260, cached=150, wrote=15), dict(read=30, cached=0, wrote=1)])
+
+        def dispatch(j, n, prompt, level, copies, stream):
+            stream.tokens, stream.session = next(turns), 'codex-oturumu'
+            return 'ok', stream.session
+        key = 'sayac-' + uuid.uuid4().hex[:6]
+        with mock.patch.object(jobs, 'dispatch', dispatch):
+            for resume, want in ((None, (100, 10)), ('codex-oturumu', (160, 5)), ('codex-oturumu', (30, 1))):
+                jobs.request(dict(job=key, resume=resume), 'Codex', '', 'low', {})
+                got = jobs.spent.pop((key, 'Codex'))
+                self.assertEqual((got['read'], got['wrote']), want, 'Codex toplamı bildirir, yalnızca yeni harcanan yazılır')
+        jobs.totals.clear()
         for i in range(50):
             tool('Read', file_path=f'/x/{i}.js')
         self.assertEqual((len(spot['steps']), spot['count']), (30, 53))
@@ -1293,6 +1315,14 @@ class HardeningTests(unittest.TestCase):
             later.tick()
             self.assertEqual((active(), bool(mine()[0]['why'])), ([], True), 'Gönderilemeyen mesaj silinmez, nedeni yazar')
             later.act(dict(do='drop', id=mine()[0]['id']))
+            again = add('Bir kez')
+            sent = later.act(dict(do='now', id=again))
+            self.assertEqual(active()[0]['later'], again)
+            later.save([dict(id=again, project=self.P, thread=one, text='Bir kez', spec=dict(base))])
+            jobs.drive(active()[0])
+            later.tick()
+            self.assertEqual((active(), mine()), ([], []), 'Sıra kaydı silinemeden kapanan panel mesajı iki kez göndermez')
+            self.assertEqual(len([e for e in jobs.rows() if e.get('later') == again]), 1, sent)
             for bad in (dict(thread='yok'), dict(text=' '), dict(mode='Yok')):
                 with self.assertRaises(ValueError):
                     later.act(dict(base, do='add', thread=one, text='x') | bad)
@@ -1343,6 +1373,10 @@ class HardeningTests(unittest.TestCase):
         self.assertTrue(view['text'].endswith('Durduruldu\n') and not view['running'])
         self.assertIsNone(shell.view(self.P, view['rev'])['text'], 'Değişmeyen çıktı yeniden gönderilmez')
         self.assertFalse(any('time.sleep(60)' in str(e) for e in jobs.rows()), 'Yazılan komut kayıtlara geçmez')
+        with tempfile.TemporaryDirectory() as other:
+            with mock.patch.object(shell.project, 'source', return_value=Path(other)):
+                self.assertEqual(shell.room(self.P)['cwd'], str(Path(other)), 'Başka klasör bağlanınca terminal oraya geçer')
+        shell.room(self.P)
         r = dict(text='', rev=0)
         for part in ('%1\r', '%50\r%100', '\r\nbitti\r', '\n\x1b[31mkırmızı\x1b[0m'):
             shell.add(r, part)
@@ -1478,7 +1512,12 @@ class HardeningTests(unittest.TestCase):
             while runner.runs[self.P]['state'] not in want and time.monotonic() < end:
                 time.sleep(0.05)
             self.assertIn(runner.runs[self.P]['state'], want, list(runner.runs[self.P]['log']))
-        runner.save(self.P, [dict(name='Uygulama', cmd=f'"{sys.executable}" -X utf8 "uygulama.py"')])
+        (code / 'dolu.py').write_text("raise SystemExit('EADDRINUSE')", 'utf8')
+        runner.save(self.P, [dict(name='Sunucu', cmd=f'"{sys.executable}" "dolu.py"')])
+        runner.start(self.P)
+        until('hata')
+        self.assertIn('kapısı dolu', runner.state(self.P)['why'], 'Açılmayan uygulama açık görünmez')
+        runner.save(self.P, [dict(name='Paketler', cmd=f'"{sys.executable}" -X utf8 "uygulama.py"')])
         self.assertEqual(len(config.load()['project_runs'][self.P]), 1)
         runner.start(self.P)
         until('açık', 'hata')

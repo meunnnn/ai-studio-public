@@ -14,7 +14,10 @@ def room(p: str) -> dict:
     if not src:
         raise ValueError('Önce projeye kod klasörü bağla')
     with guard:
-        return rooms.setdefault(p, dict(cwd=str(src), text='', rev=0, p=None, past=[]))
+        r = rooms.setdefault(p, dict(root=str(src), cwd=str(src), text='', rev=0, p=None, past=[]))
+        if r['root'] != str(src) and not r['p']:  # Projeye başka klasör bağlandı
+            r.update(root=str(src), cwd=str(src), rev=r['rev'] + 1)
+        return r
 
 
 def add(r: dict, text: str) -> None:
@@ -60,7 +63,12 @@ def start(p: str, command: str) -> str:
             cmd = [own if Path(own).name in ('bash', 'zsh') else '/bin/sh', '-c', command + f"\nstudio_kod=$?\nprintf '\\n{mark}%s\\n' \"$PWD\"\nexit $studio_kod"]
             file, more, base = None, {}, r['cwd']
         env = platform_runtime.isolated_cli_env({'FORCE_COLOR': '0', 'PYTHONUNBUFFERED': '1', 'PYTHONIOENCODING': 'utf-8'})
-        q = rounds.start(cmd, env=env, cwd=base, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0, **more)
+        try:
+            q = rounds.start(cmd, env=env, cwd=base, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0, **more)
+        except (OSError, ValueError):
+            if file:
+                file.unlink(missing_ok=True)
+            raise
         r['p'] = q
         r['past'] = [*[x for x in r['past'] if x != command], command][-50:]
         add(r, ('' if not r['text'] or r['text'].endswith('\n') else '\n') + '> ' + command + '\n')

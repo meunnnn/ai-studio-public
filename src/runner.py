@@ -153,6 +153,7 @@ def install(r: dict, src: Path, sub: str) -> None:
         return
     r['doing'] = 'Paketler kuruluyor' + (f' ({sub})' if sub else '')
     item = shell(r, dict(name='Paketler', cmd='npm ci' if (spot / 'package-lock.json').is_file() else 'npm install'), spot)
+    item['setup'] = True
     end = time.monotonic() + 1200
     while not ended(item):
         if time.monotonic() > end:
@@ -281,6 +282,8 @@ def work(p: str, r: dict, steps: list) -> None:
             else:
                 if is_metro:
                     raise ValueError('Metro 2 dakikada açılmadı. Ayrıntı günlükte')
+        if not app and not any(not i.get('setup') for i in r['procs']):
+            raise ValueError('Sunucunun kapısı dolu. Uygulama başka bir yerde açık olabilir, onu kapatıp yeniden dene')
         if app:
             dev = emulator(r)
             r['dev'] = dev
@@ -302,7 +305,7 @@ def work(p: str, r: dict, steps: list) -> None:
         say(r, 'Uygulama açık')
         while True:
             pause(r, 1.5)
-            gone = next((i for i in r['procs'] if i['name'] != 'Paketler' and ended(i)), None)
+            gone = next((i for i in r['procs'] if not i.get('setup') and ended(i)), None)
             if gone:
                 raise ValueError(gone['name'] + ' kapandı. Ayrıntı günlükte')
             if r['phone'] and r['phone'].poll() is not None:

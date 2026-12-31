@@ -7,9 +7,13 @@ Güncelleme isteğe bağlıdır. Zorunlu olması için başlığa `zorunlu` yaz:
 ## 1.2.0
 
 - Güvenlik: Windows'ta ajanın korumalı alanda çalıştırdığı komut veya test artık panele bağlanamaz
-
-## 1.1.0
-
+- Canlı adımlar: ajanın okuduğu, yazdığı dosyaları ve çalıştırdığı komutları iş sürerken görürsün
+- Bitince gönder: ajan çalışırken yazdığın mesaj sıraya girer, iş bitince kendiliğinden gider
+- Token göstergesi: her yanıtta ve ajan kartında ne kadar harcandığı yazar
+- Terminal: proje menüsünden projenin klasöründe komut çalıştırır, çıktıyı ekibe sorabilirsin
+- Önizleme: Çalıştır ile açılan web uygulamasını panelin içinde, telefon genişliğinde de görürsün
+- Telefondan erişim: aynı ev ağındaki telefondan konuşmaları görür, mesaj yazarsın. Baştan kapalıdır
+- Yazdığın taslak ve ekler artık konuşmaya aittir, başka konuşmaya geçince karışmaz
 - Süren konuşma: aynı konuşmada ajan önceki oturumunu hatırlar, dosyaları baştan okumaz; yalnızca yeni olanlar gönderilir
 - Araya girme: ajan çalışırken yeni mesaj gönderirsen iş durur ve kaldığı yerden yeni mesajına göre sürer
 - Görev modu tek ajanla açılır, daha hızlıdır ve kotayı bir kez harcar. İstersen daha çok ajan seçersin
