@@ -6,6 +6,7 @@ Güncelleme isteğe bağlıdır. Zorunlu olması için başlığa `zorunlu` yaz:
 
 ## 1.1.0
 
+- Çalıştır düğmesi: projenin sunucusunu, emülatörünü ve uygulamasını tek tıkla açar, günlüğünü gösterir, hatayı ekibe sorabilirsin
 - Ajanlar internette arama yapıp sayfa okuyabilir: mesajda bağlantı ya da araştırma isteği varsa kendiliğinden açılır, tek tıkla kapatılır
 - Ekip tek dosyada 60 KB'a kadar yazabilir (önceki sınır 12 KB)
 - Boyut ya da biçim kontrolünden kalan ekip işinde **Devam et** taslağı yeniden düzelttirir

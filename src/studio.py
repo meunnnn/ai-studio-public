@@ -103,7 +103,7 @@ def snapshot(since: int) -> dict:
     start = since if 0 <= since <= len(items) else 0
     crewed = crew.view()
     projs = jobs.projects()
-    import ideas, kit, roles, shots, updates
+    import ideas, kit, roles, runner, shots, updates
     setup_info = config.public_view(D)
     kits = kit.view()
     return dict(
@@ -128,6 +128,7 @@ def snapshot(since: int) -> dict:
         setup=setup_info,
         prompts=providers.setup_prompts(D, PORT) if not since else None,
         code={p: dict(name=s.name, path=str(s), android=(s / 'android').is_dir()) for p in projs for s in [project.source(p)] if s},
+        runs={p: s for p in projs for s in [runner.state(p)] if s},
         adapting=list(project.busy),
         splitting=list(project.splitting),
         shooting=list(shots.busy),
@@ -238,6 +239,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps(review.files(proj_param), ensure_ascii=False).encode('utf8'))
         if route == '/fresh' and proj_param in jobs.projects():
             return self.send(json.dumps(review.fresh(proj_param), ensure_ascii=False).encode('utf8'))
+        if route == '/run' and proj_param in jobs.projects():
+            import runner
+            return self.send(json.dumps(runner.detail(proj_param), ensure_ascii=False).encode('utf8'))
         if route == '/ledger' and proj_param in jobs.projects():
             return self.send(json.dumps(ledger.listing(proj_param), ensure_ascii=False).encode('utf8'))
         if route == '/progress' and proj_param in jobs.projects():
@@ -278,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
         json_routes = {
             '/job', '/cancel', '/decision', '/effort', '/retry', '/finish',
             '/note', '/link', '/ledger', '/inspect', '/board', '/without',
-            '/ideas', '/kit', '/shots', '/open',
+            '/ideas', '/kit', '/shots', '/open', '/run',
             '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
             '/projects/add', '/projects/remove',
         }
@@ -332,6 +336,9 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path in ('/shots', '/open'):
                     import shots
                     return self.send(json.dumps({'id': shots.ask(x['id']) if self.path == '/shots' else shots.launch(x['project'])}).encode('utf8'))
+                if self.path == '/run':
+                    import runner
+                    return self.send(json.dumps({'id': runner.act(x)}, ensure_ascii=False).encode('utf8'))
                 if self.path == '/kit':
                     import kit
                     return self.send(json.dumps({'id': kit.start(str(x['name']))}).encode('utf8'))
@@ -564,10 +571,11 @@ def prepare() -> Server:
 def finish() -> None:
     """Süren onay yazımı bitsin, sonra günlük kilitliyken alt süreçler kapansın:
     yarım kalan işler hata değil "yarıda kaldı" sayılır ve sonraki açılışta sürdürülebilir."""
-    import rounds, sense, shots
+    import rounds, runner, sense, shots
     lock.acquire(timeout=20)
     rounds.stop_all()
     safely(sense.close)
+    safely(runner.close)
     safely(shots.close)  # Panelin açtığı emülatör arkada kalmaz
     with contextlib.suppress(OSError):
         (platform_runtime.data_home() / 'server.json').unlink(missing_ok=True)

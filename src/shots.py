@@ -324,6 +324,9 @@ def ask(key: str) -> str:
         raise ValueError('Bekleyen değişiklik bulunamadı')
     if native(e):
         raise ValueError('Bu değişiklik yeni paket veya Android ayarı içeriyor. Ekranı görmek için uygulama yeniden derlenmeli')
+    import runner
+    if runner.on_phone():
+        raise ValueError('Emülatörde uygulaman açık. Ekran görüntüsü için önce Çalıştır bölümünden durdur')
     begin(e, True)
     return key
 
@@ -348,6 +351,9 @@ def tick() -> None:
     if time.monotonic() - last < 6 or one.locked():
         return
     last = time.monotonic()
+    import runner
+    if runner.on_phone():
+        return  # Kullanıcı uygulamayı kullanırken ekran elinden alınmaz
     items = rows()
     seen = {e['screen_of'] for e in items if e.get('screen_of')} | {e['ref'] for e in items if e.get('ref')} | tried
     recent = lambda e: time.time() - datetime.fromisoformat(e['at']).timestamp() < 3600

@@ -1054,6 +1054,52 @@ class HardeningTests(unittest.TestCase):
         with mock.patch.object(shots, 'adb', return_value='List\nR58 device\nemulator-5554 offline\n'), mock.patch.object(shots, 'tool', return_value=code / 'a.txt'):
             self.assertEqual(shots.device(), '', 'Gerçek telefona dokunulmaz')
 
+    def test_run_button_opens_and_closes_the_app(self):
+        import config, runner, shots
+        code = self.code_project(**{'server/package.json': '{"scripts":{"start":"x","local":"y"}}', 'package.json': '{"scripts":{"dev":"vite"}}'})
+        self.assertEqual([(s['dir'], s['cmd']) for s in runner.plan(self.P)], [('server', 'npm run local'), ('', 'npm run dev')])
+        (code / 'package.json').write_text('{"dependencies":{"react-native":"1"},"scripts":{"start":"x"}}', 'utf8')
+        self.assertFalse(runner.android(self.P))
+        (code / 'android/app').mkdir(parents=True)
+        (code / 'android/app/build.gradle').write_text('applicationId "com.deneme"', 'utf8')
+        self.assertTrue(runner.android(self.P))
+        for bad in ([dict(cmd='a', dir='../..')], [dict(cmd='a\nb')], [dict(cmd='a')] * 5):
+            with self.assertRaises(ValueError):
+                runner.save(self.P, bad)
+        (code / 'node_modules').mkdir()  # Paket kurulumu denenmesin
+        (code / 'uygulama.py').write_text("import time\nprint('ğüş http://localhost:5999/', flush=True)\ntime.sleep(60)\n", 'utf8')
+        (code / 'bozuk.py').write_text("raise SystemExit('kırıldı')", 'utf8')
+
+        def until(*want):
+            end = time.monotonic() + 25
+            while runner.runs[self.P]['state'] not in want and time.monotonic() < end:
+                time.sleep(0.05)
+            self.assertIn(runner.runs[self.P]['state'], want, list(runner.runs[self.P]['log']))
+        runner.save(self.P, [dict(name='Uygulama', cmd=f'"{sys.executable}" -X utf8 "uygulama.py"')])
+        self.assertEqual(len(config.load()['project_runs'][self.P]), 1)
+        runner.start(self.P)
+        until('açık', 'hata')
+        self.assertEqual((runner.state(self.P)['state'], runner.state(self.P)['url']), ('açık', 'http://localhost:5999/'), list(runner.runs[self.P]['log']))
+        self.assertTrue(any('ğüş' in x for x in runner.detail(self.P)['log']))
+        q = runner.runs[self.P]['procs'][0]['p']
+        with self.assertRaises(ValueError):
+            runner.start(self.P)
+        runner.stop(self.P)
+        until('durdu')
+        self.assertIsNotNone(q.wait(5))
+        runner.save(self.P, [dict(cmd=f'"{sys.executable}" -X utf8 bozuk.py')])
+        runner.start(self.P)
+        until('hata')
+        self.assertIn('açılmadan kapandı', runner.state(self.P)['why'])
+        self.assertTrue(any('kırıldı' in x for x in runner.detail(self.P)['log']))
+        runner.save(self.P, [])
+        self.assertNotIn(self.P, config.load()['project_runs'])
+        runner.runs[self.P].update(state='açık', android=True)
+        self.addCleanup(runner.runs.clear)
+        with mock.patch.object(shots, 'rows', side_effect=AssertionError('Uygulama açıkken ekran çekilmez')):
+            shots.last = 0.0
+            shots.tick()
+
     def fake_vectors(self, texts, limit=0):
         """Aynı konudaki sözleri yakın gösteren sahte model."""
         import array, math

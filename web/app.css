@@ -64,6 +64,10 @@ body:not(.test) #menubar{display:none}
 #topbar{display:none}
 #rail{width:248px;flex:none;height:100%;padding:16px 14px;display:flex;flex-direction:column;gap:18px;background:var(--p1)}
 #projectButton{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;font-size:17px;font-weight:600;width:100%}
+#runButton{position:absolute;right:0;top:0;height:44px}#runButton.on{color:var(--good)}#runButton.bad{color:var(--bad)}#runButton.wait{animation:fade 1.4s infinite}@keyframes fade{50%{opacity:.35}}
+.hold:has(#runButton:not([hidden])) #projectButton{width:calc(100% - 48px)}
+.runlog{margin:14px 0;padding:12px;border-radius:10px;background:var(--p2);max-height:38vh;overflow:auto;font:12.5px/1.55 Consolas,ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.runstep{display:grid;grid-template-columns:110px 1fr;gap:8px;margin-bottom:8px}.runstep input{min-width:0;width:100%}
 #projectButton span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #projectButton:hover{background:var(--p2)}
 #views{display:flex;flex-direction:column;gap:4px}

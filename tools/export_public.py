@@ -22,6 +22,7 @@ ALLOWLIST = {
     'docs/SECURITY.md',
     'docs/SURUMLER.md',
     'src/autopilot.py',
+    'src/runner.py',
     'src/board.py',
     'src/checks.py',
     'src/config.py',

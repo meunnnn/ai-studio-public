@@ -69,6 +69,7 @@ def _default_config() -> dict:
         'auto_ideas': False,
         'projects': [],
         'project_paths': {},
+        'project_runs': {},
         'providers': {
             name: {
                 'enabled': False,
@@ -101,6 +102,12 @@ def load() -> dict:
                         base['project_paths'] = {
                             str(k): str(v) for k, v in paths.items()
                             if isinstance(k, str) and isinstance(v, str) and k in base['projects']
+                        }
+                    runs = raw.get('project_runs')
+                    if isinstance(runs, dict):
+                        base['project_runs'] = {
+                            k: [{f: str(s.get(f) or '') for f in ('name', 'dir', 'cmd')} for s in v if isinstance(s, dict)]
+                            for k, v in runs.items() if k in base['projects'] and isinstance(v, list) and v
                         }
                     prov = raw.get('providers')
                     if isinstance(prov, dict):
@@ -256,6 +263,7 @@ def remove_project(name: str) -> str:
             raise ValueError('Proje bulunamadı')
         cfg['projects'].remove(name)
         cfg['project_paths'].pop(name, None)
+        cfg['project_runs'].pop(name, None)
         save(cfg)
     return name
 
@@ -271,6 +279,18 @@ def set_project_code_path(project_name: str, code_path: str) -> str:
             cfg['project_paths'].pop(project_name, None)
         save(cfg)
     return code_path
+
+
+def set_project_run(project_name: str, steps: list) -> None:
+    """Projenin çalıştırma komutları. Boş liste kaydı siler."""
+    with _lock:
+        cfg = load()
+        if project_name not in cfg['projects']:
+            raise ValueError('Proje bulunamadı')
+        cfg['project_runs'].pop(project_name, None)
+        if steps:
+            cfg['project_runs'][project_name] = steps
+        save(cfg)
 
 
 def checked_model(name: str) -> str:

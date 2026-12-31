@@ -315,6 +315,9 @@ function drawRail(){
  const list=projects(),here=S.project?waitingProps(S.project).length:0,needSetup=data.setup?.needsOnboarding;
  const projLabel=S.project||'Proje oluştur';
  if(changed('project',projLabel))put('projectButton',h('span',{text:projLabel}),ic('down',16));
+ {const r=data.runs?.[S.project],on=r?.state==='açık',wait=r?.state==='açılıyor';$('runButton').hidden=!data.code?.[S.project];
+  if(changed('run',S.project+'|'+r?.state+'|'+r?.doing)){put('runButton',ic(on||wait?'stop':'play',18));$('runButton').className='icon'+(on?' on':wait?' wait':r?.state==='hata'?' bad':'');
+   const t=on||wait?'Uygulama: '+r.doing:'Uygulamayı çalıştır';$('runButton').title=t;$('runButton').setAttribute('aria-label',t)}}
  if(changed('views',S.view+here+'.'+needSetup)){
   put('views',VIEWS.slice(0,3).map(([k,t,i])=>h('button',{type:'button',class:'tab',onclick:()=>k==='sohbet'?(S.thread?openThread(S.thread):go('#yeni')):go('#'+k),'aria-current':S.view===k?'page':null},ic(i),h('span',{text:t}),k==='onaylar'&&here>0&&h('span',{class:'count',text:here}))));
   put('connect',ic('plug',16),h('span',{text:'LLM Bağla'}),needSetup&&h('span',{class:'count',text:'!'}));put('team',ic('team',16),h('span',{text:'Ekip ve roller'}));for(const [b,v] of [['connect','kurulum'],['team','roller']])S.view===v?$(b).setAttribute('aria-current','page'):$(b).removeAttribute('aria-current')}
@@ -1114,6 +1117,35 @@ function linkCode(){
  const save=async v=>{try{await post('link',{project,path:v});d.close();await sync();toast(v?'Kod klasörü bağlandı.':'Kod klasörü ayrıldı.')}catch(e){note.textContent=e.message;note.hidden=false}};
  const d=dialog('small','Kod klasörü',h('h2',{text:S.project+' kod klasörü'}),h('p',{class:'mut',text:'Ajanlar bu klasörün kopyasında çalışır. Gerçek dosyalar yalnızca sen onaylayınca değişir.'}),
   h('form',{class:'rowed',onsubmit:e=>{e.preventDefault();save(f.value)}},f,h('button',{type:'submit',class:'btn main',text:now?'Kaydet':'Bağla'}),now&&button('Ayır',()=>save(''),'btn')),note);f.focus()}
+
+/* ---- Çalıştır: gerçek uygulamayı açar ---- */
+async function runDialog(){
+ const project=S.project,get=()=>fetch('/run?project='+encodeURIComponent(project)).then(r=>r.json());
+ let x;try{x=await get();if(x.error)throw Error(x.error)}catch(e){return toast(e.message||'Komutlar okunamadı.')}
+ const head=h('p',{class:'mut'}),wrong=h('p',{class:'wrong',role:'alert',hidden:true}),body=h('div'),log=h('div',{class:'runlog',tabindex:0,'aria-label':'Uygulama günlüğü'}),acts=h('div',{class:'rowed',style:'margin-top:16px'});
+ let editing=!x.steps.length,shown='',timer;const fail=e=>{wrong.textContent=e.message;wrong.hidden=false};
+ const go1=async(what,steps)=>{wrong.hidden=true;try{const id=await post('run',{project,do:what,steps});await sync();x=await get();paint(true);return id}catch(e){fail(e)}};
+ const rows=()=>[...body.querySelectorAll('.runstep')].map((r,i)=>({name:x.steps[i]?.name||'',dir:r.children[0].value,cmd:r.children[1].value}));
+ const row=s=>h('div',{class:'runstep'},h('input',{type:'text',value:s.dir,placeholder:'alt klasör','aria-label':'Alt klasör, boşsa projenin kendisi'}),h('input',{type:'text',value:s.cmd,placeholder:'örnek: npm run dev','aria-label':'Komut'}));
+ function paint(force){
+  const r=data.runs?.[project],up=r?.state==='açık'||r?.state==='açılıyor',key=JSON.stringify([r,editing]);
+  if(force||key!==shown){shown=key;
+   head.textContent=up?r.doing+'.':r?.state==='hata'?r.why+'.':'Gerçek kod klasöründeki uygulama açılır, onayladığın değişiklikler dahil. '+(x.android?'Emülatör kapalıysa o da açılır.':'');head.className=r?.state==='hata'?'wrong':'mut';
+   if(up)editing=false;
+   body.replaceChildren(...(up?[]:editing?[...x.steps,{dir:'',cmd:''}].slice(0,4).map(row):x.steps.map(s=>h('div',{class:'mut'},h('b',{text:s.name+': '}),(s.dir?s.dir+' klasöründe ':'')+s.cmd))));
+   acts.replaceChildren(...[
+    up?button('Durdur',()=>go1('stop'),'btn main'):editing?button('Kaydet ve çalıştır',async()=>{if(await go1('save',rows())){editing=false;go1('start')}},'btn main'):button(r?.state==='hata'?'Yeniden dene':'Çalıştır',()=>go1('start'),'btn main'),
+    !up&&(editing?x.saved&&button('Kendiliğinden bul',async()=>{await go1('save',[]);editing=!x.steps.length;paint(true)},'btn'):button('Komutları düzenle',()=>{editing=true;paint(true)},'btn')),
+    r?.url&&h('a',{class:'btn',href:r.url,target:'_blank',rel:'noopener',text:'Sayfayı aç'}),
+    !up&&r?.phone&&button('Emülatörü kapat',()=>go1('stop'),'btn'),
+    r&&r.state!=='açılıyor'&&x.log.length&&button('Günlüğü ekibe sor',()=>{const d=$('draft');d.value=(d.value.trim()?d.value.trim()+'\n\n':'')+'Uygulamayı çalıştırınca sorun çıktı. Nedenini bul ve düzelt.'+(r.why?'\nHata: '+r.why:'')+'\n\nGünlüğün sonu:\n'+x.log.slice(-40).join('\n').slice(-3500);box.close();go('#yeni');grow();saveDraft();draw();d.focus()},'btn'),
+    button('Kapat',()=>box.close(),'btn')].filter(Boolean))}
+  log.hidden=!x.log.length;const text=x.log.join('\n');if(log.textContent!==text){const end=log.scrollTop+log.clientHeight>=log.scrollHeight-30;log.textContent=text;if(end)log.scrollTop=log.scrollHeight}}
+ const box=dialog('small','Uygulamayı çalıştır',h('h2',{text:project+' uygulaması'}),head,body,wrong,log,acts);paint(true);
+ const tick=async()=>{if(!box.isConnected)return;try{await sync();x=await get();paint()}catch{}timer=setTimeout(tick,1500)};timer=setTimeout(tick,1000);
+ box.addEventListener('close',()=>clearTimeout(timer));return go1}
+// Komutlar bir kez görülüp başlatıldıktan sonra düğme uygulamayı doğrudan açar
+$('runButton').onclick=async()=>{const p=S.project,r=data.runs?.[p],known=keep.get('ran.'+p,false);rail(false);const run=await runDialog();if(run&&known&&(!r||r.state==='durdu'))run('start');if(run)keep.set('ran.'+p,true)};
 
 function newProjectDialog(){
  const f=h('input',{type:'text',maxlength:48,placeholder:'Proje adı'}),code=h('input',{type:'text',placeholder:'Kod klasörü tam yolu (isteğe bağlı)'}),note=h('p',{class:'wrong',role:'alert',hidden:true});
