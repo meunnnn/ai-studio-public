@@ -23,6 +23,7 @@ ALLOWLIST = {
     'docs/SURUMLER.md',
     'src/autopilot.py',
     'src/runner.py',
+    'src/terminal.py',
     'src/board.py',
     'src/checks.py',
     'src/config.py',

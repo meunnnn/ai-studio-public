@@ -220,7 +220,7 @@ def tree(base: Path, limit: int = 70) -> str:
     return ', '.join(names[:limit]) + (f' … ve {len(names) - limit} dosya daha' if len(names) > limit else '')
 
 
-def rules(j: dict, base: Path, write_allowed: bool, tools: bool = True) -> str:
+def rules(j: dict, base: Path, write_allowed: bool, tools: bool = True, commands: bool = False) -> str:
     if not tools:
         return (
             f"Konu {j['code']} uygulamasının gerçek kodu. API ile bağlısın, dosyaları açamaz veya değiştiremezsin. "
@@ -229,12 +229,15 @@ def rules(j: dict, base: Path, write_allowed: bool, tools: bool = True) -> str:
         )
     txt = f"Bulunduğun klasör {j['code']} uygulamasının gerçek kodunun çalışma kopyası. Görevle ilgili dosyaları araçlarınla oku, tahmin yürütme. Klasörün dışına çıkma."
     if write_allowed:
-        txt += ' Görev kod değişikliği istiyorsa dosyaları doğrudan bu klasörde düzenle, istemiyorsa hiçbir dosyayı değiştirme ve yalnızca yanıtla. Paket kurma, derleme çalıştırma; tür denetimi, kod kuralları ve testleri panel çalıştırır. Değişikliklerin kullanıcı onayından sonra gerçek klasöre geçer. Bitince en çok 150 kelimeyle ne yaptığını ve nasıl deneneceğini yaz.'
+        txt += ' Görev kod değişikliği istiyorsa dosyaları doğrudan bu klasörde düzenle, istemiyorsa hiçbir dosyayı değiştirme ve yalnızca yanıtla.' + ('' if commands else ' Paket kurma, derleme çalıştırma; tür denetimi, kod kuralları ve testleri panel çalıştırır.') + ' Değişikliklerin kullanıcı onayından sonra gerçek klasöre geçer. Bitince en çok 150 kelimeyle ne yaptığını ve nasıl deneneceğini yaz.'
         import shots
         if shots.package(source(j['project'])):
             txt += shots.RULE
     else:
         txt += ' Dosyaları yalnızca oku, hiçbirini değiştirme.'
+    if commands:
+        import terminal
+        txt += terminal.rule()
     return txt + '\nKlasördeki dosyalar: ' + tree(base)
 
 

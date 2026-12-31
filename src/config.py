@@ -70,6 +70,7 @@ def _default_config() -> dict:
         'projects': [],
         'project_paths': {},
         'project_runs': {},
+        'project_access': {},
         'providers': {
             name: {
                 'enabled': False,
@@ -103,6 +104,9 @@ def load() -> dict:
                             str(k): str(v) for k, v in paths.items()
                             if isinstance(k, str) and isinstance(v, str) and k in base['projects']
                         }
+                    access = raw.get('project_access')
+                    if isinstance(access, dict):
+                        base['project_access'] = {k: v for k, v in access.items() if k in base['projects'] and v in ('oku', 'duzenle', 'komut')}
                     runs = raw.get('project_runs')
                     if isinstance(runs, dict):
                         base['project_runs'] = {
@@ -264,6 +268,7 @@ def remove_project(name: str) -> str:
         cfg['projects'].remove(name)
         cfg['project_paths'].pop(name, None)
         cfg['project_runs'].pop(name, None)
+        cfg['project_access'].pop(name, None)
         save(cfg)
     return name
 
@@ -279,6 +284,16 @@ def set_project_code_path(project_name: str, code_path: str) -> str:
             cfg['project_paths'].pop(project_name, None)
         save(cfg)
     return code_path
+
+
+def set_project_access(project_name: str, level: str) -> None:
+    """Ajanların bu projede yapabilecekleri: oku, duzenle, komut."""
+    with _lock:
+        cfg = load()
+        if project_name not in cfg['projects']:
+            raise ValueError('Proje bulunamadı')
+        cfg['project_access'][project_name] = level
+        save(cfg)
 
 
 def set_project_run(project_name: str, steps: list) -> None:

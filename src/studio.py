@@ -103,7 +103,7 @@ def snapshot(since: int) -> dict:
     start = since if 0 <= since <= len(items) else 0
     crewed = crew.view()
     projs = jobs.projects()
-    import ideas, kit, roles, runner, shots, updates
+    import ideas, kit, roles, runner, shots, terminal, updates
     setup_info = config.public_view(D)
     kits = kit.view()
     return dict(
@@ -129,6 +129,8 @@ def snapshot(since: int) -> dict:
         prompts=providers.setup_prompts(D, PORT) if not since else None,
         code={p: dict(name=s.name, path=str(s), android=(s / 'android').is_dir()) for p in projs for s in [project.source(p)] if s},
         runs={p: s for p in projs for s in [runner.state(p)] if s},
+        access={p: terminal.access(p) for p in projs},
+        sealed=terminal.sealed(),
         adapting=list(project.busy),
         splitting=list(project.splitting),
         shooting=list(shots.busy),
@@ -260,6 +262,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         import autopilot, board, crew, doctor, jobs, ledger, project, providers, review, rounds
+        if self.path == '/mcp':  # Ajanın komut aracı: işe özel anahtar ister, tarayıcıdan gelen istek kabul edilmez
+            import terminal
+            mine = terminal.owner(self.headers.get('Authorization') or '')
+            if self.headers.get('Host') != host or self.headers.get('Origin') or not mine:
+                return self.send_error(403)
+            return terminal.answer(self, mine)
         if self.headers.get('Host') != host or self.headers.get('Origin') != 'http://' + host or self.headers.get('X-Studio') != '1':
             return self.send_error(403)
         if self.path in ['/upload/image', '/upload/video', '/speech']:
@@ -282,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
         json_routes = {
             '/job', '/cancel', '/decision', '/effort', '/retry', '/finish',
             '/note', '/link', '/ledger', '/inspect', '/board', '/without',
-            '/ideas', '/kit', '/shots', '/open', '/run',
+            '/ideas', '/kit', '/shots', '/open', '/run', '/access',
             '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
             '/projects/add', '/projects/remove',
         }
@@ -336,6 +344,9 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path in ('/shots', '/open'):
                     import shots
                     return self.send(json.dumps({'id': shots.ask(x['id']) if self.path == '/shots' else shots.launch(x['project'])}).encode('utf8'))
+                if self.path == '/access':
+                    import terminal
+                    return self.send(json.dumps({'id': terminal.allow(x['project'], x['level'])}).encode('utf8'))
                 if self.path == '/run':
                     import runner
                     return self.send(json.dumps({'id': runner.act(x)}, ensure_ascii=False).encode('utf8'))

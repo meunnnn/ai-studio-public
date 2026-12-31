@@ -842,8 +842,8 @@ class HardeningTests(unittest.TestCase):
             closed = ' '.join(self.ask(agent, name)['args'])
             opened = ' '.join(self.ask(agent, name, web=True)['args'])
             self.assertNotIn('WebFetch', closed)
-            self.assertNotIn('live', closed)
-            self.assertIn({'Claude': '--allowedTools WebSearch,WebFetch', 'Codex': 'web_search=live'}[agent], opened)
+            self.assertNotIn('web_search=cached', closed)
+            self.assertIn({'Claude': '--allowedTools WebSearch,WebFetch', 'Codex': 'web_search=cached'}[agent], opened)
         shut, free = jobs.agy_permissions(self.tmp, False)['permissions'], jobs.agy_permissions(self.tmp, False, True)['permissions']
         self.assertIn('read_url(*)', shut['deny'])
         self.assertIn('read_url(*)', free['allow'])
@@ -1053,6 +1053,51 @@ class HardeningTests(unittest.TestCase):
                 self.assertFalse(shots.tap('emulator-1', word))
         with mock.patch.object(shots, 'adb', return_value='List\nR58 device\nemulator-5554 offline\n'), mock.patch.object(shots, 'tool', return_value=code / 'a.txt'):
             self.assertEqual(shots.device(), '', 'Gerçek telefona dokunulmaz')
+
+    def test_commands_only_where_the_user_allowed_them(self):
+        import checks, config, jobs, project, studio, terminal
+        self.code_project()
+        for n in ('Claude', 'Codex', 'Gemini'):
+            config.update_provider(n, mode='cli', cli_path=self.fake_cli('agy' if n == 'Gemini' else n.lower()), enabled=True)
+        job = dict(job='komutisi01', project=self.P, code='kod')
+        guard = [sys.executable, '-c', 'import subprocess,sys;sys.exit(subprocess.call(sys.argv[1:]))']
+        with mock.patch.object(terminal, 'sealed', return_value=False), self.assertRaises(ValueError):
+            terminal.allow(self.P, 'komut')
+        with mock.patch.object(checks, 'shield', return_value=guard), mock.patch.object(terminal, 'sealed', return_value=True):
+            self.assertFalse(terminal.able(job, 'Claude'), 'Varsayılan yetkide komut yok')
+            with self.assertRaises(ValueError):
+                terminal.allow(self.P, 'hepsi')
+            terminal.allow(self.P, 'komut')
+            self.assertEqual([terminal.able(job, n) for n in ('Claude', 'Codex', 'Gemini')], [True, True, False])
+            self.assertFalse(terminal.able({**job, 'web': True}, 'Claude'), 'Canlı sayfa açan ajana komut verilmez')
+            self.assertFalse(terminal.able({**job, 'code': ''}, 'Claude'))
+            base = project.prepare(self.P, 'komutisi01')
+            spot, ran = dict(doing=''), []
+            with terminal.opened('komutisi01', base / 'kod', spot, ran) as conf:
+                head = conf['mcpServers']['panel']['headers']['Authorization']
+                mine = terminal.owner(head)
+                self.assertIsNone(terminal.owner('Bearer yanlis'))
+                self.assertIsNone(terminal.reply(mine, dict(method='notifications/initialized')))
+                self.assertEqual(terminal.reply(mine, dict(id=1, method='tools/list'))['result']['tools'][0]['name'], 'komut')
+                good = terminal.reply(mine, dict(id=2, method='tools/call', params=dict(name='komut', arguments=dict(command='echo "ğüş iki"'))))
+                bad = terminal.reply(mine, dict(id=3, method='tools/call', params=dict(name='komut', arguments=dict(command='exit 3'))))
+            self.assertIsNone(terminal.owner(head), 'İş bitince adres kapanır')
+            self.assertIn('ğüş iki', good['result']['content'][0]['text'])
+            self.assertEqual((good['result']['isError'], bad['result']['isError'], [x['code'] for x in ran]), (False, True, [0, 3]))
+            args = ' '.join(self.ask('Claude', 'claude', project=self.P, code='kod', room=str(base / 'kod'))['args'])
+            self.assertIn('--mcp-config', args)
+            self.assertNotIn('Bearer', args)
+            self.assertEqual([x.name for x in base.glob('deneme-*')], [], 'Deneme kopyası silinir')
+            self.assertIn('Komut çalıştırabilirsin', project.rules(job, base, True, True, True))
+        with mock.patch.object(checks, 'shield', return_value=guard), mock.patch.object(terminal, 'sealed', return_value=False):
+            self.assertFalse(terminal.able(job, 'Codex'), 'Ağ kapalı değilse komut yok')
+        with mock.patch.object(checks, 'shield', return_value=[]), mock.patch.object(terminal, 'sealed', return_value=True):
+            self.assertFalse(terminal.able(job, 'Claude'), 'Korumalı alan yoksa komut yok')
+        terminal.allow(self.P, 'oku')
+        with self.assertRaises(ValueError):
+            jobs.submit(dict(project=self.P, mode='Autopilot', people=['Codex'], text='Düzelt'))
+        self.assertEqual(jobs.plain_command('"C:\\Win\\powershell.exe" -NoProfile -Command "npm test"'), 'npm test')
+        self.assertEqual(jobs.plain_command("/bin/bash -lc 'npx tsc --noEmit'"), 'npx tsc --noEmit')
 
     def test_run_button_opens_and_closes_the_app(self):
         import config, runner, shots

@@ -603,6 +603,7 @@ function answer(j,e,sent){
  const prop=j.props.find(p=>p.who===e.who),index=data.events.indexOf(e),id=j.id+e.who+index,cmd=resumeCmd(j,e);
  return h('article',{class:'say'},h('div',{class:'name'},dot(e.who),e.who,h('small',{text:[e.step,e.model!=='CLI varsayılanı'&&e.model,e.seconds&&Math.round(e.seconds)+' sn'].filter(Boolean).join(' · ')})),
   j.start.file?h('div',{class:'rowed'},h('span',{text:prop?j.start.file+' için yeni sürüm hazırladı.':j.start.file+' için değişiklik önermedi.'}),prop&&button(decisions.has(prop.proposal)?'Kararı gör':'İncele',()=>openProp(prop),'btn')):md(e.body),wrote(e),
+  e.commands&&h('details',{class:'ran'},h('summary',{text:e.commands.length+' komut çalıştırdı'+(e.commands.some(c=>c.code!==0)?', '+e.commands.filter(c=>c.code!==0).length+' tanesi hata verdi':'')}),e.commands.map(c=>h('div',{class:c.code===0?'':'bad'},h('code',{text:c.cmd}),h('small',{text:(c.code===0?'geçti':c.code==null?'yarıda kaldı':typeof c.code==='string'?c.code:'çıkış '+c.code)+' · '+c.seconds+' sn'})))),
   h('div',{class:'acts'},button('Kopyala',()=>copy(e.body)),!j.start.file&&button('Göreve çevir',()=>toTask(j.thread)),button('Ayrıntılar',()=>toggle(id),'quiet',{'aria-expanded':String(S.open.has(id))})),
   S.open.has(id)&&h('div',{class:'panel small'},h('span',{class:'mut',text:[e.model,sent?.effort||e.effort,stamp(e.at),sent?.context&&'eklenen ekip mesajı: '+sent.context.length,sent?.skipped&&'sığmayan eski kayıt: '+sent.skipped].filter(Boolean).join(' · ')}),
    sent&&h('details',{},h('summary',{text:'Ajana giden tam metin'}),h('pre',{class:'raw',text:sent.body})),
@@ -1118,6 +1119,15 @@ function linkCode(){
  const d=dialog('small','Kod klasörü',h('h2',{text:S.project+' kod klasörü'}),h('p',{class:'mut',text:'Ajanlar bu klasörün kopyasında çalışır. Gerçek dosyalar yalnızca sen onaylayınca değişir.'}),
   h('form',{class:'rowed',onsubmit:e=>{e.preventDefault();save(f.value)}},f,h('button',{type:'submit',class:'btn main',text:now?'Kaydet':'Bağla'}),now&&button('Ayır',()=>save(''),'btn')),note);f.focus()}
 
+/* ---- Ajan yetkisi ---- */
+const ACCESS=[['oku','Yalnızca oku','Ajanlar kodu okur ve yanıt yazar, hiçbir değişiklik önermez.'],
+ ['duzenle','Düzenle, onayla','Ajanlar kopyada değişiklik yapar, sen onaylayınca gerçek klasöre geçer. Komut çalıştıramazlar.'],
+ ['komut','Düzenle, komut çalıştır, onayla','Ajanlar kopyada test ve komut da çalıştırıp işini kendisi dener. Değişiklikler yine senin onayını bekler.']];
+function accessDialog(){
+ const project=S.project,now=data.access?.[project]||'duzenle',wrong=h('p',{class:'wrong',role:'alert',hidden:true});
+ const d=dialog('small','Ajan yetkisi',h('h2',{text:project+' için ajan yetkisi'}),h('div',{class:'stack'},ACCESS.map(([k,t,s])=>button([h('b',{text:t}),h('span',{class:'mut',text:s})],async()=>{try{await post('access',{project,level:k});d.close();await sync();toast('Ajan yetkisi: '+t)}catch(e){wrong.textContent=e.message;wrong.hidden=false}},'choice'+(k===now?' on':''),{'aria-pressed':String(k===now)}))),
+  h('p',{class:'mut',style:'margin-top:16px',text:'Komutlar Codex’in korumalı alanında çalışır: gerçek klasörüne yazamaz ve internete çıkamaz, ama bilgisayarındaki dosyaları okuyabilir. İnternet açık işlerde Claude’a, her zaman da Gemini’ye komut kapalıdır.'+' Claude’un komutları için de Codex CLI kurulu olmalı.'}),now==='komut'&&!data.sealed&&h('p',{class:'wrong',text:'Windows Güvenlik Duvarı kapalı olduğu için komutlar şu an çalışmıyor. Windows Güvenliği’nden üç ağı da aç.'}),wrong,button('Kapat',()=>d.close(),'btn'))}
+
 /* ---- Çalıştır: gerçek uygulamayı açar ---- */
 async function runDialog(){
  const project=S.project,get=()=>fetch('/run?project='+encodeURIComponent(project)).then(r=>r.json());
@@ -1292,6 +1302,7 @@ menu($('projectButton'),$('projectMenu'),M=>[
  h('hr'),
  S.project&&entry('code','Kod klasörü',()=>{M.close();linkCode()},data.code?.[S.project]?.path||'Bağlı değil. Ajanlar yalnızca metin üretir'),
  data.code?.[S.project]?.android&&entry('phone','Android Studio\'da aç',()=>{M.close();act('open',{project:S.project}).then(ok=>ok!==undefined&&toast('Android Studio açılıyor.'))}),
+ data.code?.[S.project]&&entry('lock','Ajan yetkisi',()=>{M.close();accessDialog()},ACCESS.find(a=>a[0]===(data.access?.[S.project]||'duzenle'))[1]),
  S.project&&h('a',{class:'item',href:'/progress?project='+encodeURIComponent(S.project),target:'_blank',rel:'noopener'},ic('file'),h('span',{text:'İlerleme dosyası'})),
 ]);
 menu($('modeButton'),$('modeMenu'),M=>MODES.map(([n,t],i)=>entry(null,n,()=>{S.mode=i;keep.set('mode',i);M.close();if(S.file&&(i===1||i===2||i===4)){S.file='';hintText('Bu modda dosya düzenlenmez.')}draw();$('draft').focus()},t,{'aria-current':i===S.mode?'true':null})));

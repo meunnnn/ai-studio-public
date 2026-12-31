@@ -66,6 +66,8 @@ body:not(.test) #menubar{display:none}
 #projectButton{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;font-size:17px;font-weight:600;width:100%}
 #runButton{position:absolute;right:0;top:0;height:44px}#runButton.on{color:var(--good)}#runButton.bad{color:var(--bad)}#runButton.wait{animation:fade 1.4s infinite}@keyframes fade{50%{opacity:.35}}
 .hold:has(#runButton:not([hidden])) #projectButton{width:calc(100% - 48px)}
+.choice{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px 16px;border:1px solid var(--p3);border-radius:12px;background:var(--p2);height:auto}.choice.on{border-color:var(--ink)}
+.ran{margin:10px 0;font-size:13.5px}.ran summary{cursor:pointer;color:var(--mut)}.ran div{display:flex;gap:12px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--p2)}.ran code{overflow-wrap:anywhere}.ran small{white-space:nowrap;color:var(--mut)}.ran .bad small{color:var(--bad)}
 .runlog{margin:14px 0;padding:12px;border-radius:10px;background:var(--p2);max-height:38vh;overflow:auto;font:12.5px/1.55 Consolas,ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .runstep{display:grid;grid-template-columns:110px 1fr;gap:8px;margin-bottom:8px}.runstep input{min-width:0;width:100%}
 #projectButton span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
