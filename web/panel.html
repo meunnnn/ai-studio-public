@@ -27,6 +27,7 @@
  <section id="v-sohbet" class="view">
   <div id="scroll"><div class="column"><h1 id="talkTitle" tabindex="-1"></h1><div id="log"></div><div id="now" aria-live="polite"></div></div></div>
   <form id="composer" inert class="column" autocomplete="off">
+   <div id="later"></div>
    <div id="box">
     <div id="chips"></div>
     <div id="strip"></div>
@@ -39,6 +40,7 @@
      <span id="people"></span>
      <span class="grow"></span>
      <button type="button" class="icon round soft" id="mic" aria-label="Sesle yaz" title="Sesle yaz" aria-pressed="false"></button>
+     <button type="button" class="pill" id="after" title="Ajanı durdurmaz. Mesajın, süren iş bitince kendiliğinden gider" hidden>Bitince gönder</button>
      <button type="button" class="icon round main" id="send" aria-label="Gönder" title="Gönder · Enter"></button>
     </div>
    </div>

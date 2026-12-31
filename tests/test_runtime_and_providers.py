@@ -1,6 +1,6 @@
 """Çapraz platform çalışma katmanı, sağlayıcı sözleşmesi, SSE UTF-8 akışı,
 dinamik ajan kadrosu, --doctor teşhisi ve yerel HTTP güvenlik başlığı testleri."""
-import contextlib, http.client, http.server, json, os, socket, subprocess, sys, tempfile, threading, time, unittest, uuid, urllib.error, urllib.request
+import contextlib, http.client, http.server, json, os, socket, subprocess, sys, tempfile, threading, time, unittest, uuid, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -1231,6 +1231,195 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(len(set(rooms)), 2, 'Her iş kendi çalışma kopyasında')
         self.assertEqual({e['job'] for e in studio.rows() if e.get('pack') and e['project'] == self.P}, set(keys))
         self.assertEqual(crew.seats, {})
+
+    def test_live_steps_and_token_counts_come_from_the_stream(self):
+        import jobs
+        spot = dict(since=time.time(), text='')
+        s = jobs.Stream(spot)
+        say = lambda **d: s.line(json.dumps(d))
+        tool = lambda name, **i: say(type='assistant', message=dict(content=[dict(type='tool_use', name=name, input=i)]))
+        tool('Read', file_path='C:\\x\\a.js')
+        tool('Read', file_path='C:\\x\\a.js')
+        tool('Edit', file_path='/x/b.js')
+        say(type='item.started', item=dict(type='command_execution', command='bash -lc "npm test"'))
+        self.assertIsNone(spot['steps'][-1]['code'], 'Süren komutun sonucu henüz yok')
+        say(type='item.completed', item=dict(type='command_execution', command='bash -lc "npm test"', exit_code=1))
+        say(type='item.started', item=dict(type='command_execution', command='bash -lc "cat a.js"'))
+        say(type='item.completed', item=dict(type='command_execution', command='bash -lc "cat a.js"', exit_code=0))
+        self.assertEqual([(x['kind'], x['text']) for x in spot['steps']], [('oku', 'a.js'), ('yaz', 'b.js'), ('komut', 'npm test')])
+        self.assertEqual((spot['steps'][-1]['code'], spot['count']), (1, 3))
+        say(type='result', result='ok', usage=dict(input_tokens=10, cache_read_input_tokens=900, cache_creation_input_tokens=90, output_tokens=7))
+        self.assertEqual(s.tokens, dict(read=1000, cached=900, wrote=7))
+        say(type='turn.completed', usage=dict(input_tokens=1000, cached_input_tokens=800, output_tokens=5))
+        self.assertEqual(s.tokens, dict(read=1000, cached=800, wrote=5))
+        say(type='result', result='ok', usage=dict(input_tokens='x', output_tokens=-4))
+        self.assertEqual(s.tokens, dict(read=1000, cached=800, wrote=5), 'Bozuk sayı eskisini ezmez')
+        for i in range(50):
+            tool('Read', file_path=f'/x/{i}.js')
+        self.assertEqual((len(spot['steps']), spot['count']), (30, 53))
+
+    def test_message_waits_until_the_running_job_ends(self):
+        import config, jobs, later
+        self.code_project(**{'a.js': 'let a = 1\n'})
+        config.update_provider('Claude', mode='cli', cli_path=self.fake_cli('claude'), enabled=True)
+        base = dict(project=self.P, mode='Görev', people=['Claude'], code=False)
+        mine = lambda: [x for x in later.view() if x['project'] == self.P]
+        active = lambda: [j for j in jobs.active() if j['project'] == self.P]
+        with mock.patch.object(jobs, 'request', lambda j, n, prompt, level, spot: ('Tamam.', 'o')), mock.patch.object(jobs, 'ensure'):
+            one = jobs.submit(dict(base, text='Birinci'))
+            add = lambda text, **x: later.act(dict(base, do='add', thread=one, text=text, **x))
+            add('İkinci')
+            third = add('Üçüncü')
+            later.tick()
+            self.assertEqual(([x['text'] for x in mine()], len(active())), (['İkinci', 'Üçüncü'], 1), 'İş sürerken gönderilmez')
+            later.loaded.update(path=None)
+            self.assertEqual(len(mine()), 2, 'Sıra dosyadan geri gelir')
+            jobs.drive(active()[0])
+            later.tick()
+            later.tick()
+            self.assertEqual(([x['text'] for x in mine()], active()[0]['body'], active()[0]['thread']), (['Üçüncü'], 'İkinci', one), 'Biten işin ardından yalnızca ilki gider')
+            jobs.cancel(active()[0]['job'])
+            later.tick()
+            self.assertEqual((active(), mine()[0]['why']), ([], 'Önceki iş tamamlanmadı'), 'Durdurulan işin ardından kendiliğinden gitmez')
+            later.act(dict(do='now', id=third))
+            self.assertEqual((active()[0]['body'], mine()), ('Üçüncü', []))
+            with self.assertRaises(ValueError):
+                later.act(dict(do='now', id=third))
+            add('Silinecek')
+            later.act(dict(do='drop', id=mine()[0]['id']))
+            self.assertEqual(mine(), [])
+            later.act(dict(base, do='add', thread=one, text='Bozuk') | dict(people=['Yok']))
+            jobs.drive(active()[0])
+            later.tick()
+            self.assertEqual((active(), bool(mine()[0]['why'])), ([], True), 'Gönderilemeyen mesaj silinmez, nedeni yazar')
+            later.act(dict(do='drop', id=mine()[0]['id']))
+            for bad in (dict(thread='yok'), dict(text=' '), dict(mode='Yok')):
+                with self.assertRaises(ValueError):
+                    later.act(dict(base, do='add', thread=one, text='x') | bad)
+            for i in range(later.FULL):
+                add(str(i))
+            with self.assertRaises(ValueError):
+                add('fazla')
+            for x in mine():
+                later.act(dict(do='drop', id=x['id']))
+
+    def test_terminal_runs_what_the_user_types(self):
+        import jobs, shell
+        self.code_project(**{'a.js': 'let a = 1\n'})
+
+        def go(command, say=None):
+            r = shell.room(self.P)
+            before = len(r['text'])
+            shell.act(dict(project=self.P, do='run', text=command))
+            if say:
+                time.sleep(1.5)
+                shell.act(dict(project=self.P, do='say', text=say))
+            end = time.monotonic() + 30
+            while r['p'] and time.monotonic() < end:
+                time.sleep(0.03)
+            self.assertIsNone(r['p'], command)
+            return r['text'][before:]
+        py = f'& "{sys.executable}"' if os.name == 'nt' else f'"{sys.executable}"'
+        root = shell.room(self.P)['cwd']
+        self.assertIn('şğı', go('echo şğı'))
+        go('mkdir alt')
+        go('cd alt')
+        self.assertEqual(Path(shell.room(self.P)['cwd']).name, 'alt', 'Klasör sonraki komuta taşınır')
+        go('cd ..')
+        go('rmdir alt')
+        self.assertFalse((Path(root) / 'alt').exists(), 'Terminal klasörü kilitli tutmaz')
+        self.assertIn('Çıkış kodu: 3', go(py + ' -c "import sys; sys.exit(3)"'))
+        self.assertIn('Selam Ali', go(py + """ -c "print('Selam', input('Ad? '))" """, say='Ali'))
+        text = shell.room(self.P)['text']
+        self.assertNotIn('studio-', text, 'Klasör işareti kullanıcıya görünmez')
+        shell.act(dict(project=self.P, do='run', text=py + ' -c "import time; time.sleep(60)"'))
+        with self.assertRaises(ValueError):
+            shell.act(dict(project=self.P, do='run', text='echo iki'))
+        shell.act(dict(project=self.P, do='stop'))
+        end = time.monotonic() + 15
+        while shell.room(self.P)['p'] and time.monotonic() < end:
+            time.sleep(0.05)
+        view = shell.view(self.P, -1)
+        self.assertTrue(view['text'].endswith('Durduruldu\n') and not view['running'])
+        self.assertIsNone(shell.view(self.P, view['rev'])['text'], 'Değişmeyen çıktı yeniden gönderilmez')
+        self.assertFalse(any('time.sleep(60)' in str(e) for e in jobs.rows()), 'Yazılan komut kayıtlara geçmez')
+        r = dict(text='', rev=0)
+        for part in ('%1\r', '%50\r%100', '\r\nbitti\r', '\n\x1b[31mkırmızı\x1b[0m'):
+            shell.add(r, part)
+        self.assertEqual(r['text'], '%100\nbitti\nkırmızı')
+        for bad in (dict(do='run', text=' '), dict(do='say', text='x'), dict(do='yok')):
+            with self.assertRaises(ValueError):
+                shell.act(dict(bad, project=self.P))
+
+    def test_phone_sees_only_what_it_may(self):
+        import config, jobs, phone, studio
+        self.code_project(**{'a.js': 'let a = 1\n'})
+        old = studio.PORT, studio.host
+        with socket.socket() as c:
+            c.bind(('127.0.0.1', 0))
+            studio.PORT = min(c.getsockname()[1], 65000)
+        studio.host = f'127.0.0.1:{studio.PORT}'
+
+        def ask(path, body=None, cookie='', **head):
+            site = phone.view()['address'][7:]
+            c = http.client.HTTPConnection(*site.split(':'), timeout=10)
+            c.request('POST' if body is not None else 'GET', path, body, {'Host': site, 'Origin': 'http://' + site, 'X-Studio': '1', 'Cookie': cookie, 'User-Agent': 'x iPhone x', **head})
+            r = c.getresponse()
+            out = r.status, r.read().decode('utf8'), r.getheader('Set-Cookie') or ''
+            c.close()
+            return out
+        try:
+            self.assertFalse(phone.view()['on'], 'Baştan kapalıdır')
+            with mock.patch.object(phone, 'lan', return_value=''), self.assertRaises(ValueError):
+                phone.act(dict(do='on'))
+            with mock.patch.object(phone, 'lan', return_value='127.0.0.1'):
+                code = phone.act(dict(do='on'))['code']
+                self.assertRegex(code, r'^\d{8}$')
+                self.assertIn('8 haneli', ask('/')[1])
+                self.assertIn('content="same-origin"', ask('/')[1], 'Yoksa tarayıcı formu Origin: null ile gönderir')
+                self.assertEqual([ask(p)[0] for p in ('/events', '/app.js', '/setup')], [401] * 3, 'Eşlenmeden hiçbir şey okunmaz')
+                self.assertEqual(ask('/job', '{}')[0], 403)
+                self.assertEqual(ask('/pair', 'code=1', Origin='http://kotu.example')[0], 403)
+                self.assertEqual(ask('/', Host='kotu.example')[0], 403)
+                self.assertIn('Kod yanlış', ask('/pair', 'code=00000')[1])
+                status, _, cookie = ask('/pair', 'code=' + code)
+                self.assertEqual(status, 303)
+                self.assertTrue('HttpOnly' in cookie and 'SameSite=Strict' in cookie)
+                cookie = cookie.split(';')[0]
+                self.assertEqual(ask('/pair', 'code=' + code)[0], 403, 'Kod tek kullanımlıktır')
+                self.assertNotIn(cookie[7:], config.config_path().read_text('utf8'), 'Anahtarın kendisi diske yazılmaz')
+                status, text, _ = ask('/events', cookie=cookie)
+                got = json.loads(text)
+                self.assertEqual((status, got['phone'], got['prompts'], got['talks'], got['code'][self.P]['path']), (200, dict(remote=True, approve=False), None, '', ''))
+                self.assertNotIn(json.dumps(str(config.projects_dir()))[1:-1], json.dumps({k: v for k, v in got.items() if k != 'events'}))
+                self.assertFalse({'dataHome', 'repoPath'} & set(got['setup']) or any('maskedKey' in p or 'cliResolved' in p for p in got['setup']['providers'].values()))
+                closed_get = ('/setup', '/report', *(f'/{x}?project=' + urllib.parse.quote(self.P) for x in ('run', 'terminal', 'progress')), '/../config.json')
+                self.assertEqual([ask(p, cookie=cookie)[0] for p in closed_get], [403] * len(closed_get))
+                closed_post = ('/run', '/terminal', '/access', '/settings', '/providers/save', '/phone', '/updates/install', '/shutdown', '/projects/add', '/link', '/decision', '/pause', '/mcp', '/back')
+                self.assertEqual([ask(p, '{}', cookie)[0] for p in closed_post], [403] * len(closed_post))
+                self.assertEqual(ask('/note', json.dumps(dict(project=self.P, text='Telefondan not')), cookie)[0], 200)
+                self.assertTrue(any(e.get('body') == 'Telefondan not' for e in jobs.rows()))
+                self.assertEqual(ask('/note', '{}', cookie, Origin='http://kotu.example')[0], 403)
+                phone.act(dict(do='approve', on=True))
+                self.assertEqual(ask('/decision', '{}', cookie)[0], 200, 'İzin verilince karar isteği panele ulaşır')
+                phone.act(dict(do='approve', on=False))
+                self.assertEqual(ask('/decision', '{}', cookie)[0], 403)
+                phone.act(dict(do='forget', id=phone.devices()[0]['id']))
+                self.assertEqual(ask('/events', cookie=cookie)[0], 401, 'Kaldırılan telefon giremez')
+                phone.act(dict(do='code'))
+                for _ in range(phone.TRIES):
+                    last = ask('/pair', 'code=1')[1]
+                self.assertIn('Çok fazla', last)
+                self.assertEqual(phone.view()['code'], '')
+                config.set_phone(devices=[dict(id='a', name='Eski', hash='b', at=1)])
+                self.assertEqual(phone.devices(), [], 'Süresi dolan cihaz düşer')
+            with mock.patch.object(phone, 'lan', return_value='10.0.0.9'):
+                phone.tick()
+            self.assertEqual((phone.view()['on'], phone.view()['why']), (False, 'ağ değişti'))
+        finally:
+            phone.stop()
+            config.set_phone(devices=[], approve=False)
+            studio.PORT, studio.host = old
 
     def test_sandboxed_commands_cannot_use_the_panel(self):
         import platform_runtime, studio

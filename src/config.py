@@ -72,6 +72,7 @@ def _default_config() -> dict:
         'project_paths': {},
         'project_runs': {},
         'project_access': {},
+        'phone': {'approve': False, 'devices': []},
         'providers': {
             name: {
                 'enabled': False,
@@ -115,6 +116,12 @@ def load() -> dict:
                             k: [{f: str(s.get(f) or '') for f in ('name', 'dir', 'cmd')} for s in v if isinstance(s, dict)]
                             for k, v in runs.items() if k in base['projects'] and isinstance(v, list) and v
                         }
+                    phone = raw.get('phone')
+                    if isinstance(phone, dict):
+                        base['phone'] = {'approve': phone.get('approve') is True, 'devices': [
+                            {k: d[k] for k in ('id', 'name', 'hash', 'at')} for d in (phone.get('devices') if isinstance(phone.get('devices'), list) else [])
+                            if isinstance(d, dict) and all(isinstance(d.get(k), str) for k in ('id', 'name', 'hash')) and type(d.get('at')) is int
+                        ]}
                     prov = raw.get('providers')
                     if isinstance(prov, dict):
                         for n in ALL_AGENTS:
@@ -324,6 +331,14 @@ def set_paid_failover(allowed: bool) -> bool:
         cfg['allow_paid_failover'] = bool(allowed)
         save(cfg)
     return bool(allowed)
+
+
+def set_phone(**x) -> None:
+    """Telefon erişimi: 'approve' (onay izni) ve 'devices' (eşlenmiş telefonlar)."""
+    with _lock:
+        cfg = load()
+        cfg['phone'].update(x)
+        save(cfg)
 
 
 def set_parallel(n: int) -> int:

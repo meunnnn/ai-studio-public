@@ -37,6 +37,18 @@ OPEN_NET = ('Windows Güvenlik Duvarı kapalı. Bu haldeyken ajanların komutlar
             'Windows Güvenliği > Güvenlik duvarı ve ağ koruması bölümünden üç ağı da aç, sonra yeniden dene')
 
 
+def trail(spot: dict, kind: str, text: str) -> dict:
+    """Panelde canlı akan adım listesi: hangi dosya, hangi komut."""
+    steps = spot.setdefault('steps', [])
+    one = dict(kind=kind, text=' '.join(text.split())[:120])
+    if steps and steps[-1]['kind'] == kind and steps[-1]['text'] == one['text'] and 'code' not in steps[-1]:
+        return steps[-1]
+    steps.append(one)
+    spot['count'] = spot.get('count', 0) + 1
+    del steps[:-30]
+    return one
+
+
 def access(p: str) -> str:
     return config.load()['project_access'].get(p) or 'duzenle'
 
@@ -84,6 +96,8 @@ def run(x: dict, command: str) -> tuple[str, bool]:
     else:
         cmd = ['/bin/sh', '-c', command]
     x['spot']['doing'] = 'Çalıştırıyor: ' + ' '.join(command.split())[:80]
+    step = trail(x['spot'], 'komut', command)
+    step['code'] = None
     began = time.monotonic()
     p = rounds.start([*guard, *cmd], env=platform_runtime.isolated_cli_env({'CI': '1', 'FORCE_COLOR': '0'}), cwd=x['room'], stdin=subprocess.DEVNULL,
                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf8', errors='replace')
@@ -104,7 +118,7 @@ def run(x: dict, command: str) -> tuple[str, bool]:
         rounds.untrack(x['job'], p)
         platform_runtime.release_contained(p)
         x['spot']['doing'] = ''
-    code = 'süre doldu' if late else p.returncode
+    code = step['code'] = 'süre doldu' if late else p.returncode
     x['ran'].append(dict(cmd=command[:300], code=code, seconds=round(time.monotonic() - began, 1)))
     head = f'{LIMIT} saniyede bitmedi, durduruldu.' if late else f'Çıkış kodu: {p.returncode}'
     return head + '\n' + (shown(out) or '(çıktı yok)'), code == 0

@@ -103,7 +103,7 @@ def snapshot(since: int) -> dict:
     start = since if 0 <= since <= len(items) else 0
     crewed = crew.view()
     projs = jobs.projects()
-    import ideas, kit, roles, runner, shots, terminal, updates
+    import ideas, kit, later, phone, roles, runner, shots, terminal, updates
     setup_info = config.public_view(D)
     kits = kit.view()
     return dict(
@@ -115,6 +115,8 @@ def snapshot(since: int) -> dict:
         paused=crew.pause_file().exists(),
         held=[n for n in config.ALL_AGENTS if crew.hold_file(n).exists()],
         live=jobs.watching(),
+        later=later.view(),
+        phone=phone.view(),
         quota=quota,
         quotaBusy=rounds.refreshing.locked(),
         off=rounds.off(),
@@ -155,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
-        policy = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob:; media-src 'self' blob:"
+        policy = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; media-src 'self' blob:"
         self.send_header('Content-Security-Policy', policy)
         self.end_headers()
         self.wfile.write(data)
@@ -249,6 +251,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(json.dumps(review.files(proj_param), ensure_ascii=False).encode('utf8'))
         if route == '/fresh' and proj_param in jobs.projects():
             return self.send(json.dumps(review.fresh(proj_param), ensure_ascii=False).encode('utf8'))
+        if route == '/terminal' and proj_param in jobs.projects():
+            import shell
+            try:
+                return self.send(json.dumps(shell.view(proj_param, int((query.get('rev') or ['-1'])[0])), ensure_ascii=False).encode('utf8'))
+            except ValueError as err:
+                return self.send(json.dumps({'error': str(err)[:200]}, ensure_ascii=False).encode('utf8'))
         if route == '/run' and proj_param in jobs.projects():
             import runner
             return self.send(json.dumps(runner.detail(proj_param), ensure_ascii=False).encode('utf8'))
@@ -298,9 +306,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(json.dumps({'error': str(err)[:200]}).encode('utf8'))
 
         json_routes = {
-            '/job', '/steer', '/cancel', '/back', '/decision', '/effort', '/retry', '/finish',
+            '/job', '/steer', '/later', '/cancel', '/back', '/decision', '/effort', '/retry', '/finish',
             '/note', '/link', '/ledger', '/inspect', '/board', '/without',
-            '/ideas', '/kit', '/shots', '/open', '/run', '/access',
+            '/ideas', '/kit', '/shots', '/open', '/run', '/terminal', '/access', '/phone',
             '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
             '/projects/add', '/projects/remove',
         }
@@ -357,6 +365,12 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == '/access':
                     import terminal
                     return self.send(json.dumps({'id': terminal.allow(x['project'], x['level'])}).encode('utf8'))
+                if self.path == '/phone':
+                    import phone
+                    return self.send(json.dumps({'id': phone.act(x)}, ensure_ascii=False).encode('utf8'))
+                if self.path == '/terminal':
+                    import shell
+                    return self.send(json.dumps({'id': shell.act(x)}).encode('utf8'))
                 if self.path == '/run':
                     import runner
                     return self.send(json.dumps({'id': runner.act(x)}, ensure_ascii=False).encode('utf8'))
@@ -412,6 +426,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(json.dumps({'id': drift.step_back(x['id'])}).encode('utf8'))
                 if self.path == '/steer':
                     return self.send(json.dumps({'id': jobs.steer(x)}).encode('utf8'))
+                if self.path == '/later':
+                    import later
+                    return self.send(json.dumps({'id': later.act(x)}).encode('utf8'))
                 if self.path == '/effort':
                     res = autopilot.decide(x)
                 elif self.path == '/decision':
@@ -599,11 +616,13 @@ def prepare() -> Server:
 def finish() -> None:
     """Süren onay yazımı bitsin, sonra günlük kilitliyken alt süreçler kapansın:
     yarım kalan işler hata değil "yarıda kaldı" sayılır ve sonraki açılışta sürdürülebilir."""
-    import rounds, runner, sense, shots
+    import phone, rounds, runner, sense, shell, shots
     lock.acquire(timeout=20)
     rounds.stop_all()
+    safely(phone.stop)
     safely(sense.close)
     safely(runner.close)
+    safely(shell.close)
     safely(shots.close)  # Panelin açtığı emülatör arkada kalmaz
     with contextlib.suppress(OSError):
         (platform_runtime.data_home() / 'server.json').unlink(missing_ok=True)

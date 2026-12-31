@@ -346,3 +346,25 @@ dialog iframe{display:block;width:100%;height:calc(100% - 56px);border:0;backgro
 .pcard .rowed,.setup-wrap section>.rowed{flex-wrap:wrap}
 .setup-wrap section>.rowed>h2{flex:1 1 260px}
 .pcard .rowed>.grow{flex:1 1 auto;min-width:min-content}
+/* canlı adımlar ve bekleyen mesajlar */
+.trail{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.trail>div{display:flex;gap:8px;align-items:baseline;min-width:0}
+.trail code{font:12.5px/1.5 Consolas,ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.trail small{color:var(--mut);flex:none}.trail .bad small{color:var(--bad)}
+#later:empty{display:none}
+#later{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.waitrow{display:flex;align-items:center;gap:10px;min-height:40px;padding:2px 6px 2px 14px;border-radius:12px;background:var(--p1);font-size:14px}
+.waitrow .grow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* terminal ve önizleme */
+.runlog.term{height:52vh;max-height:none}
+dialog.wideone form input{width:100%;font:14px/1.5 Consolas,ui-monospace,monospace}
+dialog.preview{width:96vw;max-width:none;height:94vh;max-height:none;flex-direction:column;gap:12px}dialog.preview[open]{display:flex}
+dialog.preview>.rowed{flex-wrap:wrap;gap:8px}dialog.preview form input{flex:1;min-width:80px}
+dialog.preview .stage{flex:1;min-height:0;display:flex;justify-content:center;background:var(--bg);border-radius:10px;overflow:auto}
+dialog.preview iframe{border:0;height:100%;max-width:100%;background:#fff}dialog.preview p{margin:0}
+.seg{display:flex;gap:4px}.seg .on{background:var(--p3);color:var(--ink)}
+dialog.preview iframe{margin:0}
+/* telefondan erişim: bilgisayara özel düğmeler görünmez */
+.pin{font:600 22px/1.4 Consolas,ui-monospace,monospace;letter-spacing:2px}
+.remote #runButton,.remote #settingsSpot,.remote #team,.remote #connect,.remote #pause,.remote #mic,.remote #menubar,.noapprove #v-onaylar .foot button{display:none!important}
+.remote .hold:has(#runButton) #projectButton{width:100%}

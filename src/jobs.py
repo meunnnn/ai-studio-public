@@ -395,7 +395,8 @@ live: dict[tuple[str, str], dict] = {}
 def watching() -> list[dict]:
     with lock:
         return [
-            dict(job=job, who=n, seconds=round(time.time() - v['since']), text=v['text'][-6000:], size=len(v['text']), doing=v.get('doing', ''))
+            dict(job=job, who=n, seconds=round(time.time() - v['since']), text=v['text'][-6000:], size=len(v['text']), doing=v.get('doing', ''),
+                 steps=v.get('steps', [])[-6:], count=v.get('count', 0))
             for (job, n), v in live.items()
         ]
 
@@ -427,21 +428,37 @@ class Stream:
         self.model = ''
         self.step = None
         self.ran = []
+        self.tokens = {}
+        self.command = {}
 
     def add(self, txt: str) -> None:
         self.spot['text'] += txt
         self.spot['doing'] = ''
 
+    def count(self, u) -> None:
+        """Claude önbellekten okunanı girdinin dışında, Codex içinde sayar. İkisi de tek biçime çevrilir."""
+        if not isinstance(u, dict):
+            return
+        num = lambda k: u[k] if type(u.get(k)) is int and u[k] >= 0 else 0
+        cached = num('cache_read_input_tokens') + num('cached_input_tokens')
+        read = num('input_tokens') + num('cache_read_input_tokens') + num('cache_creation_input_tokens')
+        if read or num('output_tokens'):
+            self.tokens = dict(read=read, cached=cached, wrote=num('output_tokens'))
+
     def busy(self, tool: str, target: str = '') -> None:
         tool = tool.lower()
         if re.search('^web|url|search_web|web_search', tool):
             self.spot['doing'] = 'İnternette arıyor'
+            terminal.trail(self.spot, 'internet', 'İnternette aradı')
             return
         name = re.split(r'[\\/]', str(target).strip())[-1][:60]
         if re.search('edit|write|change|replace|create|delete', tool):
             self.spot['doing'] = (name + ' yazılıyor') if name else 'Dosya yazılıyor'
+            if name:
+                terminal.trail(self.spot, 'yaz', name)
         elif name and re.search('read|view', tool):
             self.spot['doing'] = name + ' okunuyor'
+            terminal.trail(self.spot, 'oku', name)
         else:
             self.spot['doing'] = 'Dosyalara bakıyor'
 
@@ -492,6 +509,8 @@ class Stream:
                 self.busy('list')
                 if ran_something(said):
                     self.spot['doing'] = 'Çalıştırıyor: ' + said[:80]
+                    self.command = terminal.trail(self.spot, 'komut', said)
+                    self.command['code'] = None
                 self.began = time.monotonic()
             elif item.get('type') == 'web_search':
                 self.busy('web_search')
@@ -500,6 +519,7 @@ class Stream:
             if item.get('type') == 'command_execution':
                 said = plain_command(item.get('command'))
                 if ran_something(said):
+                    self.command['code'] = item.get('exit_code')
                     self.ran.append(dict(cmd=said[:300], code=item.get('exit_code'), seconds=round(time.monotonic() - getattr(self, 'began', time.monotonic()), 1)))
             if item.get('type') == 'agent_message' and item.get('text'):
                 if self.spot['text']:
@@ -512,7 +532,9 @@ class Stream:
             self.error = str(d.get('message') or (d.get('error') or {}).get('message') or kind)
         elif kind == 'turn.completed':
             self.error = ''
+            self.count(d.get('usage'))
         elif kind == 'result':
+            self.count(d.get('usage'))
             r = d.get('result') or d.get('response')
             if r is None and isinstance(d.get('status'), str):  # Gemini CLI: metin daha önce parça parça geldi
                 self.answer = self.spot['text'].strip()
@@ -566,13 +588,30 @@ def discard(f: Path) -> None:
 
 ran: dict = {}  # (iş, ajan) -> çalıştırdığı komutlar
 used: dict = {}  # (iş, ajan) -> CLI'nin bildirdiği model
+spent: dict = {}  # (iş, ajan) -> yanıta kadar harcanan token
+
+
+def already(n: str, session: str | None, old: dict) -> dict:
+    """Codex sürdürülen oturumda baştan beri harcananı bildirir; önceki yanıtlarda sayılanlar düşülür."""
+    if n != 'Codex' or not session:
+        return {}
+    past = [e['tokens'] for e in rows() if e.get('who') == n and e.get('session') == session and e.get('tokens')]
+    return {k: sum(t.get(k, 0) for t in [*past, old]) for k in ('read', 'cached', 'wrote')}
 
 
 def request(j: dict, n: str, prompt: str, level: str, spot: dict) -> tuple[str, str]:
     copies: list[Path] = []
+    stream = Stream(spot)
     try:
-        return dispatch(j, n, prompt, level, copies, Stream(spot))
+        return dispatch(j, n, prompt, level, copies, stream)
     finally:
+        if stream.tokens:
+            old = spent.get((j['job'], n), {})
+            past = already(n, j.get('resume'), old)
+            now = {k: v - past.get(k, 0) for k, v in stream.tokens.items()}
+            if min(now.values()) < 0:
+                now = stream.tokens
+            spent[(j['job'], n)] = {k: v + old.get(k, 0) for k, v in now.items()}
         for f in copies:
             safely(discard, f)
 
@@ -852,6 +891,7 @@ def perform(j, slot, who, make, heirs=(), level='low', phase='Gönderildi', pati
                 ans, sid = generate({**carried, **({'resume': sid} if past and sid else {})}, n, prompt, level)
             crew.well(n)
             model, did = used.pop((j['job'], n), ''), ran.pop((j['job'], n), [])
+            cost = spent.pop((j['job'], n), None)
             if not j.get('file'):
                 ans, name = board.titled(ans)
             with lock:
@@ -863,6 +903,7 @@ def perform(j, slot, who, make, heirs=(), level='low', phase='Gönderildi', pati
                     session=sid, seat=spot, received=info.get('context', []), effort=level,
                     **({'model': model or info['model']} if 'model' in info else {}),
                     **({'commands': did[-30:]} if did and where else {}),
+                    **({'tokens': cost} if cost else {}),
                     **({'revision': j['revision']} if j.get('revision') else {}),
                     **extra,
                 )
@@ -1282,11 +1323,14 @@ def launch():
 
 
 def worker():
+    import later, phone
     while True:
         time.sleep(0.5)
         try:
             spool()
             launch()
+            later.tick()
+            phone.tick()
             board.tick()
             shots.tick()
         except Exception as error:
