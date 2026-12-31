@@ -91,7 +91,7 @@ def on_phone() -> bool:
 
 def say(r: dict, text: str) -> None:
     text = re.sub(r'\x1b\[[0-9;?]*[A-Za-z]', '', text).rstrip()[:600]
-    if text:
+    if text.strip() and not re.search('[░▒▓]', text):  # Metro'nun logosu ve ilerleme çubuğu günlüğü doldurmasın
         r['log'].append(text)
 
 
@@ -228,7 +228,7 @@ def emulator(r: dict) -> str:
         raise ValueError('Bu bilgisayarda emülatör yok. Android Studio > Device Manager bölümünden bir tane oluştur')
     r['doing'] = 'Emülatör açılıyor'
     say(r, 'Emülatör > ' + names[0])
-    q = rounds.start([str(program), '-avd', names[0], '-gpu', 'host', '-no-boot-anim', '-no-snapshot-save'],
+    q = rounds.start([str(program), '-avd', names[0], '-gpu', os.environ.get('AI_STUDIO_GPU') or 'host', '-no-boot-anim', '-no-snapshot-save'],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     with guard:
         r['phone'] = q
