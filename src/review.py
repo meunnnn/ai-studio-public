@@ -83,11 +83,15 @@ def target(p: str, name: str) -> Path:
     return path
 
 
+LIMIT = 60000  # Ortak klasördeki tek dosyanın üst sınırı (bayt)
+TOO_BIG = f'Dosya {LIMIT // 1000} KB sınırını aşıyor'
+
+
 def files(p: str) -> list[str]:
     result = []
     for path in shared(p).iterdir():
         try:
-            if target(p, path.name).is_file() and path.stat().st_size <= 12000:
+            if target(p, path.name).is_file() and path.stat().st_size <= LIMIT:
                 result.append(path.name)
         except ValueError:
             pass
@@ -105,8 +109,8 @@ def snapshot(p: str, name: str) -> dict:
     path = target(p, name)
     if not path.exists():
         return dict(file=name, original='', revision='new')
-    if path.stat().st_size > 12000:
-        raise ValueError('Dosya 12 KB sınırını aşıyor')
+    if path.stat().st_size > LIMIT:
+        raise ValueError(TOO_BIG)
     raw = path.read_bytes()
     return dict(file=name, original=text(raw), revision=hashlib.sha256(raw).hexdigest())
 
@@ -269,7 +273,7 @@ def proposal(j: dict, n: str, answer: str, warn: str = '') -> bool:
         new += '\n'
     if '\r\n' in old:
         new = new.replace('\r\n', '\n').replace('\n', '\r\n')
-    if not new.strip() or len(new.encode('utf8')) > 12000 or '\0' in new:
+    if not new.strip() or len(new.encode('utf8')) > LIMIT or '\0' in new:
         raise ValueError('Taslak boyutu veya biçimi uygun değil')
     if old == new:
         return False

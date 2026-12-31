@@ -791,6 +791,36 @@ class HardeningTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'en az 2 ajan'):
             crew_of(['Claude'])
 
+    def test_autopilot_retry_rewrites_failed_draft(self):
+        import autopilot, config, jobs, review, studio
+        P = config.add_project('Uzun ' + uuid.uuid4().hex[:6])
+        for n in ('Claude', 'Codex'):
+            config.update_provider(n, mode='cli', cli_path=self.fake_cli(n.lower()), enabled=True)
+        big = 'ğ' * review.LIMIT
+        answers = {'geliştirme': big, 'düzeltme': big + 'x', 'düzeltme 2': '# Rapor\n' + 'a' * 20000}
+        asked = []
+
+        def perform(j, slot, who, make, *a, **k):
+            asked.append(slot)
+            body = answers.get(slot, '{}' if slot == 'plan' else 'GEÇTİ')
+            jobs.event(j, who, 'Yanıt', body, slot=slot)
+            return body, who
+
+        with mock.patch.object(jobs, 'perform', perform):
+            key = jobs.submit(dict(project=P, mode='Autopilot', people=['Claude', 'Codex'], text='Rapor yaz'))
+            job = next(j for j in jobs.active() if j['job'] == key)
+            with self.assertRaisesRegex(jobs.JobError, r'120\.0 KB, sınır 60 KB') as ctx:
+                autopilot.flow(job)
+            self.assertEqual(asked, ['plan', 'geliştirme', 'düzeltme'])
+            jobs.event(job, 'Studio', 'Kesildi', str(ctx.exception))
+            asked.clear()
+            jobs.retry(key)
+            autopilot.flow(next(j for j in jobs.active() if j['job'] == key))
+        self.assertEqual(asked, ['düzeltme 2', 'Kod inceleme 3', 'QA 3'], 'Eski taslak yeniden okunmaz, yeni düzeltme istenir')
+        made = [e for e in studio.rows() if e.get('job') == key and e.get('proposal')]
+        self.assertEqual([len(e['proposed']) for e in made], [20008])
+        self.assertEqual(autopilot.validate('a.md', '  '), 'Taslak boş geldi')
+
     def test_real_model_name_is_recorded(self):
         import jobs, platform_runtime
         self.ask('Claude', 'claude')

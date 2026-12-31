@@ -7,7 +7,8 @@ from studio import Path, lock, rows, safely
 from crew import Cancelled
 
 pending = {}
-LIMIT = 12000
+LIMIT = review.LIMIT
+FAILED = 'Son kontrol geçmedi. '
 SAY = (
     'Her kritik sorunu ayrı satırda BULGU: önemli · dosya:satır · sorun, nasıl ortaya çıktığı, önerin biçiminde yaz, '
     'küçük notlarda BULGU: küçük kullan. Defterde senin açtığın ve bu değişiklikte düzelen bulgu varsa KAPANDI #no yaz.'
@@ -52,9 +53,16 @@ def passed(ans):
     return bool(re.match(r'\W*GEÇTİ\b', first)) and 'DÜZELT' not in first
 
 
+def mending(i):
+    return 'düzeltme' + (f' {i + 1}' if i else '')
+
+
 def validate(name, txt):
-    if not txt or len(txt.encode('utf8')) > LIMIT:
-        return 'Boş veya 12 KB sınırını aşıyor'
+    if not txt.strip():
+        return 'Taslak boş geldi'
+    size = len(txt.encode('utf8'))
+    if size > LIMIT:
+        return f'Taslak {size / 1000:.1f} KB, sınır {LIMIT // 1000} KB'
     ext = Path(name).suffix.lower()
     try:
         if ext == '.json':
@@ -200,7 +208,17 @@ def flow(job):
     draft, writer = ask('geliştirme', dev, 'Geliştirme', 'Plan: ' + brief_txt + f'\nDosyanın TAM içeriğini döndür, açıklama ve kod çiti yok. En fazla {LIMIT} UTF-8 bayt. Mevcut içerik:\n' + current, reason)
     warn = ''
     authors = [writer]
-    for i in range(2):
+    # Devam et: kaydedilmiş son düzeltmeden sürer; o düzeltme kontrolden kaldıysa yeni bir düzeltme hakkı verir
+    done, fixed = 0, None
+    while old_fix := j.answered(job, mending(done)):
+        draft, writer = clean(old_fix['body']), old_fix['who']
+        authors = [a for a in authors if a != writer] + [writer]
+        done, fixed = done + 1, old_fix
+    items = rows()
+    after = items[items.index(fixed):] if fixed else []
+    failed = any(e.get('job') == job['job'] and e.get('phase') == 'Kesildi' and 'kontrol geçmedi. ' in e['body'] for e in after)
+    last = max(1, done + failed)
+    for i in range(done, last + 1):
         err = validate(name, draft)
         j.event(job, 'Studio', 'Yerel kontrol', str(len(draft.encode('utf8'))) + ' bayt · ' + (err or 'Biçim ve içerik kontrolü geçti'))
         notes = []
@@ -211,12 +229,12 @@ def flow(job):
                     notes.append(f'{by} · {role}: ' + hub.clip(re.sub(r'^\W*DÜZELT\W*\n', '', ans.strip()), 2500))
         if not err and not notes:
             break
-        if i:
+        if i >= last:
             if err:
-                raise j.JobError('İkinci kontrol geçmedi. ' + err)
+                raise j.JobError(FAILED + err + '. Devam et dersen taslak yeniden düzeltilir.')
             warn = '\n'.join(notes)
             break
-        draft, writer = ask('düzeltme', writer, 'Düzeltme', 'Bulgular: ' + err + '\n'.join(notes) + f'\nDüzelt, sadece tam dosyayı döndür. En fazla {LIMIT} bayt.\n' + hub.clip(draft, LIMIT))
+        draft, writer = ask(mending(i), writer, 'Düzeltme', 'Bulgular: ' + err + '\n'.join(notes) + f'\nDüzelt, sadece tam dosyayı döndür. En fazla {LIMIT} bayt.\n' + hub.clip(draft, LIMIT))
         authors = [a for a in authors if a != writer] + [writer]
     with lock:
         if not j.valid(job):
