@@ -67,6 +67,7 @@ def _default_config() -> dict:
         'allow_paid_failover': False,
         'check_updates': True,
         'auto_ideas': False,
+        'parallel': 2,
         'projects': [],
         'project_paths': {},
         'project_runs': {},
@@ -95,6 +96,7 @@ def load() -> dict:
                     base['onboarded'] = bool(raw.get('onboarded', False))
                     base['allow_paid_failover'] = bool(raw.get('allow_paid_failover', False))
                     base['auto_ideas'] = raw.get('auto_ideas') is True
+                    base['parallel'] = raw['parallel'] if raw.get('parallel') in (1, 2, 3) and raw['parallel'] is not True else 2
                     base['check_updates'] = raw.get('check_updates') is not False
                     projs = [str(p).strip() for p in (raw.get('projects') or []) if isinstance(p, str) and str(p).strip()]
                     base['projects'] = list(dict.fromkeys(projs))
@@ -324,6 +326,17 @@ def set_paid_failover(allowed: bool) -> bool:
     return bool(allowed)
 
 
+def set_parallel(n: int) -> int:
+    """Bir ajanın aynı anda kaç konuşmada çalışabileceği."""
+    if n not in (1, 2, 3) or n is True:
+        raise ValueError('Aynı anda iş sayısı 1, 2 veya 3 olabilir')
+    with _lock:
+        cfg = load()
+        cfg['parallel'] = int(n)
+        save(cfg)
+    return int(n)
+
+
 def switch(name: str, on: bool) -> bool:
     """Aç/kapa ayarı: 'check_updates' veya 'auto_ideas'."""
     with _lock:
@@ -416,6 +429,7 @@ def public_view(repo_root: Path | None = None) -> dict:
         'needsOnboarding': needs_onboarding(),
         'allowPaidFailover': cfg['allow_paid_failover'],
         'autoIdeas': cfg['auto_ideas'],
+        'parallel': cfg['parallel'],
         'activeAgents': [n for n in ALL_AGENTS if cfg['providers'][n]['enabled']],
         'allAgents': ALL_AGENTS,
         'projects': cfg['projects'],

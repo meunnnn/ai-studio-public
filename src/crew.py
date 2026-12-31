@@ -12,7 +12,7 @@ LOGIN = re.compile(r'401|403|authenticat|expired|log ?in\b|sign ?in|oturum|API a
 
 rest = {}
 faults = {}
-seats = {}
+seats = {}  # (iş, adım) -> çalışan ajan
 wants = {}
 waiting = {}
 bans = {}
@@ -144,6 +144,14 @@ def well(n: str) -> None:
     rest.pop(n, None)
 
 
+def room_for(n: str, job: str) -> bool:
+    """Ajan bu işe yeni adım alabilir mi? Ayrı konuşmalar ayrı çalışma kopyasında yan yana yürür, aynı işte ajan tek adım çalışır."""
+    mine = [k for k, who in seats.items() if who == n]
+    p = config.load()
+    wide = 1 if n == 'Gemini' and p['providers'][n]['mode'] == 'cli' else p['parallel']
+    return len(mine) < wide and not any(k[0] == job for k in mine)
+
+
 def claim(job, slot, who, heirs, order, alive, skip=(), patient=True, told=lambda info: None, taken=lambda n: False, loose=False, ranked=False):
     key = (job, slot)
     seen = None
@@ -170,15 +178,15 @@ def claim(job, slot, who, heirs, order, alive, skip=(), patient=True, told=lambd
                 mine = (order, 1 if why else 0, slot)
                 wants[key] = (mine, pool)
                 free = None if pause_file().exists() else next(
-                    (n for n in pool if n not in seats and not any(k != key and n in w[1] and w[0] < mine for k, w in wants.items())),
+                    (n for n in pool if room_for(n, job) and not any(k != key and n in w[1] and w[0] < mine and room_for(n, k[0]) for k, w in wants.items())),
                     None,
                 )
                 if free:
-                    seats[free] = key
+                    seats[key] = free
                     return free
                 others = [x for n in heirs if n != who and n not in out for x in [state(n)] if x[1]]
                 soon = min([u for u in [until, *(x[1] for x in others)] if u], default=0)
-                info = dict(who=who, why=why, until=until, soon=soon, pool=pool, busy={n: seats[n][0] for n in pool if n in seats})
+                info = dict(who=who, why=why, until=until, soon=soon, pool=pool, busy={n: k[0] for k, n in seats.items() if n in pool})
                 waiting[key] = info
             mark = (why, until, bool(pool))
             if mark != seen:
@@ -193,18 +201,18 @@ def claim(job, slot, who, heirs, order, alive, skip=(), patient=True, told=lambd
 
 def lined(job) -> bool:
     with lock:
-        return any(k[0] == job for k in [*wants, *seats.values()])
+        return any(k[0] == job for k in [*wants, *seats])
 
 
-def leave(n: str) -> None:
+def leave(job: str, slot: str) -> None:
     with lock:
-        seats.pop(n, None)
+        seats.pop((job, slot), None)
 
 
 def view() -> dict:
     with lock:
         return dict(
-            seats={n: list(k) for n, k in seats.items()},
+            seats=[[*k, n] for k, n in seats.items()],
             waits=[dict(job=k[0], slot=k[1], **w) for k, w in waiting.items()],
             state={n: state(n) for n in config.ALL_AGENTS},
         )
@@ -217,14 +225,16 @@ def team(items, me: str = '') -> str:
             title.setdefault(e['job'], ' '.join((e['body'] if e.get('share') is not False else 'özel konuşma').split())[:90])
     lines = []
     with lock:
-        now = dict(seats)
+        now = {}
+        for k, n in seats.items():
+            now.setdefault(n, []).append(title.get(k[0], 'bir iş'))
     active = config.active_agents()
     for n in active:
         why, until = state(n)
         if n == me:
             text = 'sensin'
         elif n in now:
-            text = 'şu an çalışıyor: ' + title.get(now[n][0], 'bir iş')
+            text = 'şu an çalışıyor: ' + ' | '.join(now[n])
         elif why:
             text = why + (f' (yenilenme {when(until)})' if until else '')
         else:

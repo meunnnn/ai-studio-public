@@ -152,7 +152,7 @@ const nameOf=t=>meta(t).name||clip((ofThread(t)[0]?.start.body||'Adsız').split(
 const pendingProps=p=>p?data.events.filter(e=>e.proposal&&e.project===p&&!decisions.has(e.proposal)):[];
 const waitingProps=p=>pendingProps(p).filter(e=>fresh[e.proposal]!==false);
 function ticketOf(j){const e=j.ev.findLast(e=>e.ticket);return e&&!j.end&&!j.ev.some(r=>r.resolved===e.ticket)&&e.expires*1000>Date.now()+data.skew?e:null}
-const waitsOf=j=>data.waits.filter(w=>w.job===j.id),working=j=>Object.values(data.seats).some(s=>s[0]===j.id),WITHOUT={Codex:"Codex'siz",Claude:"Claude'suz",Gemini:"Gemini'siz"};
+const waitsOf=j=>data.waits.filter(w=>w.job===j.id),working=j=>data.seats.some(s=>s[0]===j.id),WITHOUT={Codex:"Codex'siz",Claude:"Claude'suz",Gemini:"Gemini'siz"};
 const back=t=>t*1000-Date.now()<72e6?clock(t*1000):day(t*1000);
 const stuckOf=j=>waitsOf(j).find(w=>w.why&&!w.pool.length);
 const parked=j=>!j.end&&!working(j)&&(j.ev.length===1||waitsOf(j).length>0);
@@ -483,6 +483,13 @@ function drawSetup(){
        await act('settings',{paid_failover:e.target.checked});last.setup='';drawSetup();
       }}),
       'Kota biterse işi ücretli API anahtarlı modele devret'
+     ),
+     h('label',{class:'rowed small mut',title:'Her konuşma kendi çalışma kopyasında yürür. Sayı arttıkça kota ve bellek daha hızlı harcanır.'},
+      'Bir ajan aynı anda',
+      h('select',{class:'slim','aria-label':'Bir ajanın aynı anda çalışabileceği konuşma sayısı',onchange:async e=>{
+       await act('settings',{parallel:+e.target.value});last.setup='';drawSetup();
+      }},[1,2,3].map(n=>h('option',{value:n,text:n+' konuşmada',selected:n===(setup.parallel||2)}))),
+      'çalışsın'
      )
     ),
     h('div',{class:'setup-grid'},AGENTS.map(providerCard))

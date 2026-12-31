@@ -11,6 +11,7 @@ Güncelleme isteğe bağlıdır. Zorunlu olması için başlığa `zorunlu` yaz:
 - Görev modu tek ajanla açılır, daha hızlıdır ve kotayı bir kez harcar. İstersen daha çok ajan seçersin
 - Satır yorumu: onay ekranında bir satıra tıklayıp yorum yazarsın, yorumların tek mesajla ajana gider
 - Önceki sürümler: bekleyen değişikliğin sonraki mesajlarla yenilenen eski hallerine tek düğmeyle dönersin
+- Aynı anda birden çok iş: her konuşma kendi çalışma kopyasında yürür, bir ajan aynı anda iki konuşmada çalışabilir. Sayıyı LLM Bağla ekranından 1 ile 3 arasında seçersin
 - Ajan yetkisi: proje menüsünden her proje için yalnızca okuma, düzenleme ya da komut çalıştırma izni verirsin. Komut izniyle ajanlar testleri kendisi çalıştırıp sonucunu gösterir
 - Çalıştır düğmesi: projenin sunucusunu, emülatörünü ve uygulamasını tek tıkla açar, günlüğünü gösterir, hatayı ekibe sorabilirsin
 - Ajanlar internette arama yapıp sayfa okuyabilir: mesajda bağlantı ya da araştırma isteği varsa kendiliğinden açılır, tek tıkla kapatılır

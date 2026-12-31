@@ -219,7 +219,7 @@ def idle(key: str) -> bool:
         return (
             bool(stuck)
             and not any(w['pool'] for w in stuck)
-            and not any(job == key for job, _ in crew.seats.values())
+            and not any(job == key for job, _ in list(crew.seats))
             and any(e.get('job') == key and e.get('phase') == 'Yanıt' for e in rows())
         )
 
@@ -918,7 +918,7 @@ def perform(j, slot, who, make, heirs=(), level='low', phase='Gönderildi', pati
                     raise JobError(txt)
             continue
         finally:
-            crew.leave(n)
+            crew.leave(j['job'], slot)
 
 
 def listen(heard, n, ans):
@@ -1032,7 +1032,7 @@ def carry(j):
         try:
             def taken(x):
                 return (
-                    crew.seats.get(x, (0, mine))[0] == j['job'] and crew.seats[x][1] != mine
+                    any(k[0] == j['job'] and k[1] != mine and who == x for k, who in list(crew.seats.items()))
                     or any(e.get('job') == j['job'] and e.get('phase') == 'Yanıt' and e['who'] == x and str(e.get('slot')).startswith(slot + ':') for e in rows())
                 )
 

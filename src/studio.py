@@ -353,6 +353,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == '/kit':
                     import kit
                     return self.send(json.dumps({'id': kit.start(str(x['name']))}).encode('utf8'))
+                if self.path == '/settings' and 'parallel' in x:
+                    return self.send(json.dumps({'id': config.set_parallel(x['parallel'])}).encode('utf8'))
                 if self.path == '/settings' and 'auto_ideas' in x:
                     return self.send(json.dumps({'id': config.switch('auto_ideas', x['auto_ideas'])}).encode('utf8'))
                 if self.path == '/settings':

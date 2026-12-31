@@ -1192,6 +1192,46 @@ class HardeningTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 drift.step_back(two)
 
+    def test_agent_works_on_separate_talks_at_once(self):
+        import config, crew, jobs, studio
+        self.code_project(**{'a.js': 'let a = 1\n'})
+        for n in ('Claude', 'Gemini'):
+            config.update_provider(n, mode='cli', cli_path=self.fake_cli('agy' if n == 'Gemini' else 'claude'), enabled=True)
+        crew.seats.clear()
+        try:
+            self.assertEqual(config.load()['parallel'], 2)
+            crew.seats[('bir', 'yanıt:Claude')] = 'Claude'
+            crew.seats[('bir', 'yanıt:Gemini')] = 'Gemini'
+            self.assertTrue(crew.room_for('Claude', 'iki'))
+            self.assertFalse(crew.room_for('Claude', 'bir'), 'Aynı işte ajan tek adım çalışır')
+            self.assertFalse(crew.room_for('Gemini', 'iki'))
+            config.set_parallel(1)
+            self.assertFalse(crew.room_for('Claude', 'iki'))
+            for bad in (0, 4, True, '2'):
+                with self.assertRaises(ValueError):
+                    config.set_parallel(bad)
+        finally:
+            crew.seats.clear()
+        config.set_parallel(2)
+        inside, rooms = threading.Barrier(2, timeout=15), []
+
+        def request(j, n, prompt, level, spot):
+            rooms.append(j['room'])
+            inside.wait()  # İki iş aynı anda burada olmazsa test düşer
+            f = Path(j['room']) / 'a.js'
+            f.write_text(f.read_text('utf8') + 'let z = 0\n', 'utf8')
+            return 'Tamam.', 'oturum'
+        with mock.patch.object(jobs, 'request', request), mock.patch.object(jobs, 'ensure'):
+            keys = [jobs.submit(dict(project=self.P, mode='Görev', people=['Claude'], text=t, code=True)) for t in ('Bir', 'İki')]
+            works = [threading.Thread(target=jobs.drive, args=(j,), daemon=True) for j in jobs.active() if j['job'] in keys]
+            for t in works:
+                t.start()
+            for t in works:
+                t.join(30)
+        self.assertEqual(len(set(rooms)), 2, 'Her iş kendi çalışma kopyasında')
+        self.assertEqual({e['job'] for e in studio.rows() if e.get('pack') and e['project'] == self.P}, set(keys))
+        self.assertEqual(crew.seats, {})
+
     def test_run_button_opens_and_closes_the_app(self):
         import config, runner, shots
         code = self.code_project(**{'server/package.json': '{"scripts":{"start":"x","local":"y"}}', 'package.json': '{"scripts":{"dev":"vite"}}'})
