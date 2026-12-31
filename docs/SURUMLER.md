@@ -6,6 +6,7 @@ Güncelleme isteğe bağlıdır. Zorunlu olması için başlığa `zorunlu` yaz:
 
 ## 1.1.0
 
+- Ajanlar internette arama yapıp sayfa okuyabilir: mesajda bağlantı ya da araştırma isteği varsa kendiliğinden açılır, tek tıkla kapatılır
 - Ekip tek dosyada 60 KB'a kadar yazabilir (önceki sınır 12 KB)
 - Boyut ya da biçim kontrolünden kalan ekip işinde **Devam et** taslağı yeniden düzelttirir
 - Ekip ve roller: her alanda ana, destek ve yedek ajanı kaydırıcılarla seç, işler role göre dağılsın

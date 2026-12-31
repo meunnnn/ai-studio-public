@@ -13,6 +13,7 @@ const MODES=[
 ];
 const CLOSED=['Bitti','İptal','Kesildi'];
 const ICON={
+ globe:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5',
  team:'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 20v-1.5a3.5 3.5 0 0 0-2.6-3.4M15.5 4.7a3.5 3.5 0 0 1 0 6.6',
  chat:'M4 5h16v11H9l-5 4z',
  board:'M4 4h5v16H4zM15 4h5v10h-5z',
@@ -284,7 +285,7 @@ function route(){
 addEventListener('hashchange',()=>data&&route());
 const openThread=t=>{const j=ofThread(t).at(-1);if(j)go('#job='+j.id)};
 function enter(t){
- if(S.thread===t&&t)return;S.thread=t;S.force={};S.auto=false;S.share=true;S.code=true;hintText('');
+ if(S.thread===t&&t)return;S.thread=t;S.force={};S.auto=false;S.share=true;S.code=true;S.web=null;hintText('');
  if(!t)habit();const j=ofThread(t).findLast(j=>j.mode!=='Not');if(!j)return;
  S.mode=Math.max(0,MODES.findIndex(m=>m[0]===j.mode));if(S.mode===4)S.mode=3;if(j.mode!=='Hedef')for(const n of AGENTS)S.people[n]=j.people.includes(n);
  setSource(-1);S.file=''}
@@ -557,7 +558,7 @@ function shots(e){
  return list.length?h('div',{class:'shots'+(list.length>3?' many':'')},list.map(m=>{const v=m.type==='video',src=v?'/videos/'+m.file:'/images/'+m.file;return h('button',{type:'button',class:'shot','aria-label':m.name+' büyüt',title:m.name,onclick:()=>zoom(src,m.name,v)},h('img',{src:'/images/'+(v?m.frames[0].file:m.file),alt:m.name,loading:'lazy'}),v&&ic('play',34))})):null}
 function mine(e){
  return h('div',{class:'mine'},shots(e),h('div',{class:'bubble',text:e.body}),
-  h('div',{class:'tags'},h('span',{text:stamp(e.at)}),e.who!=='Kullanıcı'&&h('span',{text:e.who}),e.via&&h('span',{text:e.via}),e.phase==='Not'&&h('span',{text:'Ekip hafızasına not'}),e.file&&h('span',{text:'Dosya: '+e.file}),e.code&&h('span',{text:e.code+' kodu'}),e.share===false&&h('span',{text:'Özel'}),e.sourceJob&&jobs.has(e.sourceJob)&&h('span',{},'Kaynak: '+e.sourceWho)))}
+  h('div',{class:'tags'},h('span',{text:stamp(e.at)}),e.who!=='Kullanıcı'&&h('span',{text:e.who}),e.via&&h('span',{text:e.via}),e.phase==='Not'&&h('span',{text:'Ekip hafızasına not'}),e.web&&h('span',{text:'İnternet açık'}),e.file&&h('span',{text:'Dosya: '+e.file}),e.code&&h('span',{text:e.code+' kodu'}),e.share===false&&h('span',{text:'Özel'}),e.sourceJob&&jobs.has(e.sourceJob)&&h('span',{},'Kaynak: '+e.sourceWho)))}
 const line=(text,bad)=>h('div',{class:'line'+(bad?' bad':''),text});
 function talk(j){
  const out=[],sent={};
@@ -649,6 +650,9 @@ function drawNow(list){
  return again||grew}
 
 /* ---- yazma kutusu ---- */
+/* Bağlantı veya araştırma isteği internet iznini kendiliğinden açar; çipten kapatılabilir. Sunucudaki jobs.WEB ile aynı */
+const WEB=/https?:\/\/|(?<![\p{L}\d])(www\.|[iİ]nternet|github|reddit|araştır|web.?(de|ten|den|sitesi)(?![\p{L}\d]))/iu;
+const webOn=()=>S.web??WEB.test($('draft').value);
 const codeOf=()=>!S.file&&S.code!==false&&data.code?.[S.project]?.name||'';
 const locked=()=>!!S.thread&&ofThread(S.thread).some(j=>j.start.share===false);
 const chosen=()=>activeAgents().filter(n=>S.people[n]&&(!blocked(n)||S.force[n]));
@@ -662,7 +666,8 @@ function drawComposer(){
   :[able&&h('button',{type:'button',class:'pill who',c:'Studio','aria-pressed':String(role),title:'İşi, Ekip ve roller ekranında o alanın anası olan ajan alır.',onclick:()=>{S.auto=!role;keep.set('auto',S.auto);draw()}},h('span',{class:'dot'}),'Role göre'),...enabled.map(n=>h('button',{type:'button',class:'pill who',c:n,'aria-pressed':String(who.includes(n)),title:blocked(n)?n+' şu an iş alamıyor. Seçersen işini boştaki ajan devralır.':null,onclick:()=>{if(role){S.auto=false;keep.set('auto',false);for(const a of AGENTS)S.people[a]=S.force[a]=a===n}else{const on=who.includes(n);S.people[n]=!on;S.force[n]=!on}keep.set('people',{...S.people});draw()}},h('span',{class:'dot'}),n))]
  );
  const src=data.events[S.source],priv=locked()||!S.share,code=codeOf();
- if(changed('chips',JSON.stringify([S.file,S.source,priv,locked(),code])))put('chips',
+ if(changed('chips',JSON.stringify([S.file,S.source,priv,locked(),code,webOn()])))put('chips',
+  webOn()&&h('span',{class:'chip',title:'Ajanlar bu işte arama yapıp sayfa okuyabilir'},ic('globe',15),h('span',{text:'İnternet açık'}),button(ic('x',14),()=>{S.web=false;draw()},'icon',{'aria-label':'Bu işte interneti kapat'})),
   code&&h('span',{class:'chip'},ic('code',15),h('span',{text:code+' kodu'}),button(ic('x',14),()=>{S.code=false;draw()},'icon',{'aria-label':'Bu işte kodu kullanma'})),
   src&&h('span',{class:'chip'},h('span',{text:'Kaynak: '+src.who+' · '+clip(src.body,40)}),button(ic('x',14),()=>setSource(-1),'icon',{'aria-label':'Kaynağı kaldır'})),
   S.file&&h('span',{class:'chip'},ic('file',15),S.file==='+'?h('input',{type:'text',id:'newFile',value:S.newFile,placeholder:'örnek: fikirler.md','aria-label':'Yeni dosyanın adı',oninput:e=>S.newFile=e.target.value}):h('span',{text:S.file+' düzenlenecek'}),button(ic('x',14),()=>{S.file='';draw()},'icon',{'aria-label':'Dosyayı kaldır'})),
@@ -688,7 +693,7 @@ async function send(isNote){
  if(!S.project){go('#kurulum');return toast('Önce bir proje oluştur.')}
  const project=S.project,list=atts(),sent=[...list];if(blocking(S.thread)&&!isNote)return;
  if(!isNote&&sent.some(a=>a.state!=='hazır'))return hintText('Dosyaların hazırlanmasını bekle.',true);
- const x=isNote?{project,text}:{project,text,mode:MODES[S.mode][0],people:byRole()?[]:chosen(),auto:byRole(),thread:canReply()?S.thread:'',share:S.share&&!locked(),code:S.code!==false};
+ const x=isNote?{project,text}:{project,text,mode:MODES[S.mode][0],people:byRole()?[]:chosen(),auto:byRole(),thread:canReply()?S.thread:'',share:S.share&&!locked(),code:S.code!==false,web:webOn()};
  if(!isNote){
   if(S.source>=0)x.source=S.source;
   if(S.file&&(S.mode===0||S.mode===3)){x.file=S.file==='+'?S.newFile.trim():S.file;if(!x.file)return hintText('Yeni dosyanın adını yaz.',true)}
@@ -697,7 +702,7 @@ async function send(isNote){
  try{
   const id=await post(isNote?'note':'job',x);
   if(S.project===project&&$('draft').value.trim()===text){$('draft').value='';grow()}else if(S.project!==project)drafts[project]='';
-  if(!isNote){for(const a of sent)discard(list,a);strip();S.source=-1;S.file='';S.newFile=''}
+  if(!isNote){for(const a of sent)discard(list,a);strip();S.source=-1;S.file='';S.newFile='';S.web=null}
   saveDraft();await sync();if(S.project===project)go('#job='+id);if(isNote)toast('Not ekip hafızasına eklendi.')
  }catch(e){hintText(e.message,true)}finally{S.sending=false;draw();loop()}}
 $('composer').onsubmit=e=>e.preventDefault();
@@ -1262,6 +1267,7 @@ menu($('more'),$('moreMenu'),M=>[
  entry('plus','Görsel veya video ekle',()=>{M.close();$('pick').click()},'Sürükleyip bırakabilir veya yapıştırabilirsin'),
  S.project&&entry('file','Dosya üzerinde çalış',async()=>{const project=S.project,list=await files();if(M.pop.hidden||S.project!==project)return;if(!list){M.close();return hintText('Dosyalar okunamadı.',true)}M.pop.replaceChildren(...[...list.map(f=>entry('file',f,()=>{S.file=f;if([1,2,4].includes(S.mode))S.mode=0;M.close();draw()})),entry('plus','Yeni dosya',()=>{S.file='+';if([1,2,4].includes(S.mode))S.mode=0;M.close();draw();$('newFile')?.focus()})]);M.pop.querySelector('button')?.focus()},'Seçtiğin dosya için öneri hazırlarlar'),
  h('hr'),
+ !webOn()&&entry('globe','İnternette araştır',()=>{M.close();S.web=true;draw();$('draft').focus()},'Ajanlar bu işte arama yapıp sayfa okuyabilir'),
  entry('note','Yalnızca not bırak',()=>{M.close();send(true)},'Ekip hafızasına eklenir, ajan çağrılmaz',{disabled:locked()||!S.share||!S.project}),
  entry('lock',S.share?'Özel konuşma yap':'Ekiple paylaş',()=>{S.share=!S.share;M.close();draw()},S.share?'Mesajlar diğer konuşmalara aktarılmaz':'Mesajlar projedeki ekibe aktarılır',{disabled:locked()})
 ]);

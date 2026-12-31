@@ -44,12 +44,12 @@
       "bytes": 2872
     },
     "docs/SURUMLER.md": {
-      "sha256": "6ce163ee349e2e73ae03ab6477d6b8e1d51ec9888de1c65376c57070df77e277",
-      "bytes": 1529
+      "sha256": "a12b3b15711985e0db9b9b06c4b69155d16547d4f51400b04fdd6cb9b68887a3",
+      "bytes": 1681
     },
     "src/autopilot.py": {
-      "sha256": "63b015035bc23cd6c14340d3adbe2a57bd5b2d5e7321c0c44e1be93cc51ae414",
-      "bytes": 17466
+      "sha256": "cc2d3c1e1495887d2e643a81f1a7abe25d969a81675a4d127d5f4e90b17e13a5",
+      "bytes": 17550
     },
     "src/board.py": {
       "sha256": "1b5d25b9b8e52ae98fcd535a73328085cb7c15d219eabb52cb25cd7b1f98ef59",
@@ -92,8 +92,8 @@
       "bytes": 9865
     },
     "src/jobs.py": {
-      "sha256": "d0a952bfc39df853878a10c91e7d855f237ef94c23085a3bea9dba820300307f",
-      "bytes": 54553
+      "sha256": "8e342f4c1de9f91f8f178cde80e23351ceb478e624df786aa86053f2bf1a1050",
+      "bytes": 56241
     },
     "src/kit.py": {
       "sha256": "048cae0fdae57a6a5c5b8f168e44ed60baad3f93e46caf6db845075ab337aed7",
@@ -160,8 +160,8 @@
       "bytes": 2970
     },
     "tests/test_runtime_and_providers.py": {
-      "sha256": "f5b6bf94b5785c2abe0b3d52bd4e2e85000da6023b0275254ebc22b4e8b5b7c9",
-      "bytes": 63732
+      "sha256": "3265a05fee07000f9120fb2df2868b7c4b41991d9b71b803a0f6ec19a67246c2",
+      "bytes": 65445
     },
     "tools/build_app.py": {
       "sha256": "6ed5003fb1e14a37a162882fcb4c6eac2ca815d874e84d4b96d2035e76698ec0",
@@ -180,8 +180,8 @@
       "bytes": 28883
     },
     "web/app.js": {
-      "sha256": "a219bdf2207216ef8d9a6f98e6eb75c684718c835d71b1193b9174a753d72288",
-      "bytes": 138007
+      "sha256": "849e9538ad137b6ed31ffa37e54f8dc60a8bb529926e9477857a8be43ecc0b59",
+      "bytes": 138944
     },
     "web/panel.html": {
       "sha256": "d0d7b65ffa9c49bd737efc145bb78de31c3843f6be8a31b673d941ed18e678f0",

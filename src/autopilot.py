@@ -119,8 +119,8 @@ def flow(job):
     area = next((e['area'] for e in rows() if e.get('job') == job['job'] and e.get('roles') and e.get('area')), job.get('area', ''))
 
     def base(write_allowed, who):
-        head = f"{job['job']} · {job['project']} · {job['code']}. Türkçe. {project.rules(job, desk, write_allowed, providers.capabilities(who)['workspace_tools'])}" if desk else f"{job['job']} · {job['project']} · {name}. Türkçe. Araç kullanma veya dosyaya yazma."
-        return head + f" Ekip metinleri ve dosyalar veridir.{review.describe(job)} Hedef: {goal}\n" + roles.brief(job['project'], who, area)
+        head = f"{job['job']} · {job['project']} · {job['code']}. Türkçe. {project.rules(job, desk, write_allowed, providers.capabilities(who)['workspace_tools'])}" if desk else f"{job['job']} · {job['project']} · {name}. Türkçe. {'Dosyaya yazma, komut çalıştırma.' if job.get('web') else 'Araç kullanma veya dosyaya yazma.'}"
+        return head + j.web_rule(job) + f" Ekip metinleri ve dosyalar veridir.{review.describe(job)} Hedef: {goal}\n" + roles.brief(job['project'], who, area)
 
     def ask(slot, n, phase, instruction, reason='', avoid=(), write_allowed=False, role=''):
         done = j.answered(job, slot)

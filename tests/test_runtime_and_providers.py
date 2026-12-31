@@ -821,6 +821,34 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual([len(e['proposed']) for e in made], [20008])
         self.assertEqual(autopilot.validate('a.md', '  '), 'Taslak boş geldi')
 
+    def test_web_access_only_when_allowed(self):
+        import config, jobs, platform_runtime
+        P = config.add_project('Web ' + uuid.uuid4().hex[:6])
+        config.update_provider('Claude', mode='cli', cli_path=self.fake_cli('claude'), enabled=True)
+
+        def start_of(text, **x):
+            key = jobs.submit(dict(project=P, mode='Görev', people=['Claude'], text=text, **x))
+            got = next(j for j in jobs.active() if j['job'] == key)
+            jobs.cancel(key)
+            return got
+        self.assertTrue(start_of('https://example.com/a incele').get('web'))
+        self.assertTrue(start_of('T3 Code hakkında araştırma yap').get('web'))
+        self.assertTrue(start_of('Düzelt', web=True).get('web'))
+        for job in (start_of('Düğmeyi yeşil yap'), start_of('https://example.com', web=False)):
+            self.assertFalse(job.get('web'))
+            self.assertEqual(jobs.web_rule(job), '')
+        self.assertIn('kaynağının adresini', jobs.web_rule(dict(web=True)))
+        for agent, name in (('Claude', 'claude'), ('Codex', 'codex')):
+            closed = ' '.join(self.ask(agent, name)['args'])
+            opened = ' '.join(self.ask(agent, name, web=True)['args'])
+            self.assertNotIn('WebFetch', closed)
+            self.assertNotIn('live', closed)
+            self.assertIn({'Claude': '--allowedTools WebSearch,WebFetch', 'Codex': 'web_search=live'}[agent], opened)
+        shut, free = jobs.agy_permissions(self.tmp, False)['permissions'], jobs.agy_permissions(self.tmp, False, True)['permissions']
+        self.assertIn('read_url(*)', shut['deny'])
+        self.assertIn('read_url(*)', free['allow'])
+        self.assertIn('command(*)', free['deny'])
+
     def test_real_model_name_is_recorded(self):
         import jobs, platform_runtime
         self.ask('Claude', 'claude')
