@@ -1232,6 +1232,42 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual({e['job'] for e in studio.rows() if e.get('pack') and e['project'] == self.P}, set(keys))
         self.assertEqual(crew.seats, {})
 
+    def test_sandboxed_commands_cannot_use_the_panel(self):
+        import platform_runtime, studio
+        old = studio.PORT, studio.host
+        srv = studio.Server(('127.0.0.1', 0), studio.Handler)
+        studio.PORT = srv.server_address[1]
+        studio.host = f'127.0.0.1:{studio.PORT}'
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+        def status(path, body=None):
+            req = urllib.request.Request(f'http://{studio.host}{path}', data=body, headers={'Origin': 'http://' + studio.host, 'X-Studio': '1'})
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return r.status
+            except urllib.error.HTTPError as err:
+                return err.code
+        try:
+            self.assertEqual(status('/'), 200)
+            code = "import urllib.request,sys;print(urllib.request.urlopen(sys.argv[1]).status)"
+            other = subprocess.run([sys.executable, '-c', code, f'http://{studio.host}/'], capture_output=True, text=True, timeout=30)
+            self.assertEqual(other.stdout.strip(), '200', 'Kullanıcının kendi tarayıcısı girebilmeli: ' + other.stderr[-300:])
+            with mock.patch.object(platform_runtime, 'trusted_client', return_value=False):
+                self.assertEqual([status('/'), status('/events'), status('/decision', b'{}'), status('/run', b'{}')], [403] * 4)
+                self.assertEqual(status('/ping'), 200)
+            if platform_runtime.IS_WIN:
+                self.assertFalse(platform_runtime.trusted_client(1, studio.PORT), 'Sahibi bulunamayan bağlantı kabul edilmez')
+                real = platform_runtime._identity
+                for fake in (lambda h: (b'baska', False), lambda h: (real(h)[0], True), lambda h: None):
+                    seen = []
+                    with mock.patch.object(platform_runtime, '_identity', lambda h: real(h) if seen else (seen.append(1), fake(h))[1]), \
+                            mock.patch.object(platform_runtime, '_client_pid', return_value=os.getppid() or 4), mock.patch.object(platform_runtime._kernel, 'OpenProcess', return_value=platform_runtime._kernel.GetCurrentProcess()):
+                        self.assertFalse(platform_runtime.trusted_client(5, studio.PORT))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            studio.PORT, studio.host = old
+
     def test_run_button_opens_and_closes_the_app(self):
         import config, runner, shots
         code = self.code_project(**{'server/package.json': '{"scripts":{"start":"x","local":"y"}}', 'package.json': '{"scripts":{"dev":"vite"}}'})

@@ -216,6 +216,71 @@ if IS_WIN:
     _kernel.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
     _kernel.CloseHandle.argtypes = [wintypes.HANDLE]
     _kernel.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    _kernel.OpenProcess.restype = _kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    _kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    _security, _net = ctypes.WinDLL('advapi32'), ctypes.WinDLL('iphlpapi')
+    _security.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    _security.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    _security.GetLengthSid.argtypes = [ctypes.c_void_p]
+    _security.IsTokenRestricted.argtypes = [wintypes.HANDLE]
+    _net.GetExtendedTcpTable.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD), wintypes.BOOL, wintypes.ULONG, ctypes.c_int, wintypes.ULONG]
+
+
+def _identity(handle) -> tuple[bytes, bool] | None:
+    """Sürecin kullanıcı kimliği (SID) ve kısıtlı olup olmadığı."""
+    token = wintypes.HANDLE()
+    if not _security.OpenProcessToken(handle, 8, ctypes.byref(token)):  # TOKEN_QUERY
+        return None
+    try:
+        raw, size = ctypes.create_string_buffer(256), wintypes.DWORD()
+        if not _security.GetTokenInformation(token, 1, raw, len(raw), ctypes.byref(size)):  # TokenUser
+            return None
+        sid = ctypes.c_void_p.from_buffer(raw).value
+        return ctypes.string_at(sid, _security.GetLengthSid(sid)), bool(_security.IsTokenRestricted(token))
+    finally:
+        _kernel.CloseHandle(token)
+
+
+def _client_pid(port: int, server: int) -> int:
+    """127.0.0.1:port adresinden server kapısına bağlanan süreç."""
+    size = wintypes.DWORD(0)
+    table = None
+    for _ in range(5):  # Tablo okunurken büyüyebilir
+        code = _net.GetExtendedTcpTable(table, ctypes.byref(size), False, 2, 4, 0)  # AF_INET, OWNER_PID_CONNECTIONS
+        if code == 0 and table is not None:
+            break
+        if code not in (0, 122):
+            return 0
+        size.value += 4096
+        table = ctypes.create_string_buffer(size.value)
+    else:
+        return 0
+    order = lambda n: ((n & 0xff) << 8) | ((n >> 8) & 0xff)
+    cells = memoryview(table).cast('B').cast('I')
+    for i in range(cells[0]):
+        _, _, here, _, there, pid = cells[1 + i * 6:7 + i * 6]
+        if order(here) == port and order(there) == server:
+            return pid
+    return 0
+
+
+def trusted_client(port: int, server: int) -> bool:
+    """Panele bağlanan program kullanıcının kendi programı mı?
+    Windows'ta Codex'in korumalı alanı interneti keser ama 127.0.0.1'i kesmez. Orada çalışan komut ayrı bir kullanıcıyla
+    veya kısıtlı kimlikle çalışır; böylece ayırt edilir. macOS ve Linux'ta korumalı alan yerel adresi de kapatır."""
+    if not IS_WIN:
+        return True
+    pid = _client_pid(port, server)
+    if pid == os.getpid():
+        return True
+    handle = _kernel.OpenProcess(0x1000, False, pid) if pid else None  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return False
+    try:
+        who, me = _identity(handle), _identity(_kernel.GetCurrentProcess())
+        return bool(who and me and who[0] == me[0] and not who[1])
+    finally:
+        _kernel.CloseHandle(handle)
 
 
 def _pid_file() -> Path:

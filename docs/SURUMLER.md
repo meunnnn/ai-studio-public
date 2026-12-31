@@ -4,6 +4,10 @@ Yeni sürüm çıkarmak için: `updates.py` içindeki `VERSION` değerini artır
 
 Güncelleme isteğe bağlıdır. Zorunlu olması için başlığa `zorunlu` yaz: `## 1.2.3 · zorunlu`. O zaman daha eski sürümü kullananlar devam edebilmek için güncellemek zorunda kalır ve zorunlu sürümden öncesine dönülemez.
 
+## 1.2.0
+
+- Güvenlik: Windows'ta ajanın korumalı alanda çalıştırdığı komut veya test artık panele bağlanamaz
+
 ## 1.1.0
 
 - Süren konuşma: aynı konuşmada ajan önceki oturumunu hatırlar, dosyaları baştan okumaz; yalnızca yeni olanlar gönderilir

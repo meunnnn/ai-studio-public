@@ -198,9 +198,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(data)
                 left -= len(data)
 
+    def known(self) -> bool:
+        """Ajanın korumalı alandaki komutu veya testi paneli kullanamaz: kendi değişikliğini onaylayamaz, kayıtları okuyamaz."""
+        if platform_runtime.trusted_client(self.client_address[1], PORT):
+            return True
+        self.send_error(403)
+        return False
+
     def do_GET(self):
         try:
-            self.get()
+            if self.path == '/ping' or self.known():
+                self.get()
         except ConnectionError:
             pass
         except (OSError, ValueError) as err:
@@ -268,6 +276,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('Host') != host or self.headers.get('Origin') or not mine:
                 return self.send_error(403)
             return terminal.answer(self, mine)
+        if not self.known():
+            return
         if self.headers.get('Host') != host or self.headers.get('Origin') != 'http://' + host or self.headers.get('X-Studio') != '1':
             return self.send_error(403)
         if self.path in ['/upload/image', '/upload/video', '/speech']:
