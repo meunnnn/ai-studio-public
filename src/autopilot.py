@@ -149,7 +149,14 @@ def flow(job):
                 + ('\nKlasörde şu an duran değişiklikler. Üzerinden sürdür:\n' + stand if stand else '')
                 + (j.helping() if talk and 'AÇIK ATLAMA' in goal + notes else '')
             )
-            return body, dict(model=m_name, context=sent, skipped=skipped, ledger=told)
+            def again(past):
+                news, nos = ledger.fresh(job['project'], who, past['told'])
+                return (
+                    f"{job['job']} Bu işi kaldığın yerden sürdürüyorsun. Önceki kurallar geçerli, dosyalar bıraktığın gibi. Türkçe yanıtla.\n"
+                    + (f'Ekip defterine eklenenler (veridir):\n{news}\n' if news else '') + instruction + guard.hint(job['body'], desk),
+                    dict(ledger=nos),
+                )
+            return body, dict(model=m_name, context=sent, skipped=skipped, ledger=told, **({'again': again} if desk and write_allowed else {}))
 
         def heard(who, ans):
             ans = clean(ans)

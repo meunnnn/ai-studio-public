@@ -284,6 +284,13 @@ def verdict(j, who, role, text, good, slot='', at_job=''):
 FILE = re.compile(r'[\w-]+\.(?:tsx?|jsx?|mjs|css|html|json|kts?|java|xml|gradle|swift|mm?|py|md|sql)\b', re.I)
 
 
+def fresh(p, who, told):
+    """Sürdürülen oturumun henüz görmediği kayıtlar: (metin, numaralar)."""
+    new = [x for x in book(p).values() if alive(x) and x['no'] not in told and x['who'] != who][-20:]
+    text = '\n'.join(f"#{x['no']} [{x['who']}, {x['type']}] {x['text']}" for x in new)
+    return text[:4000], [x['no'] for x in new]
+
+
 def late(p, who, told, names=()):
     mine = {n.split('/')[-1].casefold() for n in names}
     near = lambda t: not FILE.search(t) or any(m.casefold() in mine for m in FILE.findall(t))

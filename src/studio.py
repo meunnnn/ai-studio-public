@@ -288,7 +288,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(json.dumps({'error': str(err)[:200]}).encode('utf8'))
 
         json_routes = {
-            '/job', '/cancel', '/decision', '/effort', '/retry', '/finish',
+            '/job', '/steer', '/cancel', '/decision', '/effort', '/retry', '/finish',
             '/note', '/link', '/ledger', '/inspect', '/board', '/without',
             '/ideas', '/kit', '/shots', '/open', '/run', '/access',
             '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
@@ -395,12 +395,14 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path in ('/retry', '/finish'):
                     fn = jobs.retry if self.path == '/retry' else jobs.finish
                     return self.send(json.dumps({'id': fn(x['job'])}).encode('utf8'))
+                if self.path == '/steer':
+                    return self.send(json.dumps({'id': jobs.steer(x)}).encode('utf8'))
                 if self.path == '/effort':
                     res = autopilot.decide(x)
                 elif self.path == '/decision':
                     res = review.decide(x)
                 elif self.path == '/job':
-                    res = jobs.submit({k: v for k, v in x.items() if k not in ('inspect', 'todo', 'lead', 'goal', 'name')})
+                    res = jobs.submit({k: v for k, v in x.items() if k not in ('inspect', 'todo', 'lead', 'goal', 'name', 'steer', 'before')})
                 else:
                     res = jobs.cancel(x['job'])
                 return self.send(json.dumps({'id': res}).encode('utf8'))

@@ -1099,6 +1099,59 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(jobs.plain_command('"C:\\Win\\powershell.exe" -NoProfile -Command "npm test"'), 'npm test')
         self.assertEqual(jobs.plain_command("/bin/bash -lc 'npx tsc --noEmit'"), 'npx tsc --noEmit')
 
+    def test_same_talk_continues_the_session_and_can_be_steered(self):
+        import config, jobs, rounds
+        self.code_project(**{'a.js': 'let a = 1\n'})
+        config.update_provider('Claude', mode='cli', cli_path=self.fake_cli('claude'), enabled=True)
+        calls, broken, running = [], [], threading.Event()
+
+        def request(j, n, prompt, level, spot):
+            calls.append((j, prompt))
+            if j.get('resume') in broken:
+                raise jobs.AgentError(n, 'oturum yok')
+            if 'UZUN' in prompt and 'KISALT' not in prompt:
+                (Path(j['room']) / 'a.js').write_text('let a = 2\n', 'utf8')
+                spot.update(session='oturum-uzun', text='Yarım')
+                running.set()
+                while not rounds.is_stopped(j['job']):
+                    time.sleep(0.02)
+                raise jobs.Cancelled()
+            return 'Tamam.', j.get('resume') or 'oturum-' + str(len(calls))
+
+        def job(text, **x):
+            key = jobs.submit(dict(project=self.P, mode='Görev', people=['Claude'], text=text, code=True, **x))
+            return next(j for j in jobs.active() if j['job'] == key)
+        with mock.patch.object(jobs, 'request', request), mock.patch.object(jobs, 'ensure'):
+            one = job('Birinci iş')
+            jobs.drive(one)
+            jobs.drive(job('İkinci iş', thread=one['job']))
+            self.assertEqual([c[0].get('resume') for c in calls], [None, 'oturum-1'])
+            self.assertEqual(calls[0][0]['room'], calls[1][0]['room'], 'Oturum aynı klasörde sürer')
+            self.assertIn('İkinci iş', calls[1][1])
+            self.assertNotIn('Birinci iş', calls[1][1], 'Ajanın bildiği yeniden gönderilmez')
+            self.assertLess(len(calls[1][1]), len(calls[0][1]))
+            jobs.drive(job('Başka konuşma'))
+            self.assertIsNone(calls[2][0].get('resume'))
+            broken.append('oturum-1')
+            jobs.drive(job('Dördüncü iş', thread=one['job']))
+            self.assertEqual([c[0].get('resume') for c in calls[3:]], ['oturum-1', None], 'Sürdürülemeyen oturum baştan başlar')
+            self.assertIn('Birinci iş', calls[-1][1])
+
+            long = job('UZUN iş')
+            worker = jobs.threads[long['job']] = threading.Thread(target=jobs.drive, args=(long,), daemon=True)
+            worker.start()
+            self.assertTrue(running.wait(10))
+            key = jobs.steer(dict(job=long['job'], text='KISALT'))
+            self.assertFalse(worker.is_alive())
+            new = next(j for j in jobs.active() if j['job'] == key)
+            self.assertEqual((new['thread'], new['steer']), (long['job'], long['job']))
+            jobs.drive(new)
+            self.assertEqual(calls[-1][0].get('resume'), 'oturum-uzun')
+            self.assertIn('UZUN iş', calls[-1][1])
+            self.assertEqual((Path(calls[-1][0]['room']) / 'a.js').read_text('utf8'), 'let a = 2\n', 'Yarım kalan düzenleme durur')
+            with self.assertRaises(ValueError):
+                jobs.steer(dict(job=long['job'], text='Geç kaldı'))
+
     def test_run_button_opens_and_closes_the_app(self):
         import config, runner, shots
         code = self.code_project(**{'server/package.json': '{"scripts":{"start":"x","local":"y"}}', 'package.json': '{"scripts":{"dev":"vite"}}'})

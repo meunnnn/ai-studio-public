@@ -89,6 +89,24 @@ def room(p: str, job: str, slot: str = 'ekip') -> Path:
     return place(p) / job / slot.lower()
 
 
+def home(p: str, job: str, thread: str, slot: str, after: str = '') -> str:
+    """Konuşmanın klasörü: ajan oturumunu sürdürebilsin diye sonraki işler de aynı yolda çalışır. Kullanılamıyorsa işin kendi klasörü."""
+    base = room(p, thread, slot)
+    try:
+        owner = (base / 'is.txt').read_text('utf8') if (base / 'is.txt').is_file() else thread
+        if owner == after != '' and (base / 'taban.json').is_file():
+            pass  # Kullanıcı araya girdi: yarım kalan düzenlemeler klasörde durur, iş üstünden sürer
+        elif owner != job and base.exists():
+            if not any(e.get('job') == owner and e.get('phase') == 'Bitti' for e in rows()):
+                return job
+            shutil.rmtree(base)
+        base.mkdir(parents=True, exist_ok=True)
+        (base / 'is.txt').write_text(job, 'utf8')
+        return thread
+    except OSError:
+        return job
+
+
 def write(path: Path, raw: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(raw)
@@ -109,8 +127,11 @@ def lay(p: str, job: str, slot: str, start) -> Path:
         return base
     if not src:
         raise ValueError(p + ' projesinin kod klasörü bulunamadı')
-    if base.exists():
+    if base.exists() and any(x.name != 'is.txt' for x in base.iterdir()):
+        mark = (base / 'is.txt').read_bytes() if (base / 'is.txt').is_file() else None
         shutil.rmtree(base)
+        if mark:
+            write(base / 'is.txt', mark)
     marks = {}
     for name, path in walk(src):
         raw = path.read_bytes()
@@ -220,7 +241,7 @@ def tree(base: Path, limit: int = 70) -> str:
     return ', '.join(names[:limit]) + (f' … ve {len(names) - limit} dosya daha' if len(names) > limit else '')
 
 
-def rules(j: dict, base: Path, write_allowed: bool, tools: bool = True, commands: bool = False) -> str:
+def rules(j: dict, base: Path, write_allowed: bool, tools: bool = True, commands: bool = False, listing: bool = True) -> str:
     if not tools:
         return (
             f"Konu {j['code']} uygulamasının gerçek kodu. API ile bağlısın, dosyaları açamaz veya değiştiremezsin. "
@@ -238,7 +259,7 @@ def rules(j: dict, base: Path, write_allowed: bool, tools: bool = True, commands
     if commands:
         import terminal
         txt += terminal.rule()
-    return txt + '\nKlasördeki dosyalar: ' + tree(base)
+    return txt + ('\nKlasördeki dosyalar: ' + tree(base) if listing else '')
 
 
 def undecided(items, thread: str) -> list:
