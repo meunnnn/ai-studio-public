@@ -8,7 +8,7 @@
 
 | Önem | Sorun | Sonuç |
 |---|---|---|
-| Orta | Bağlantı kesilince testteki yeniden deneme bütün istekleri kapsıyordu | Yalnızca Windows'ta reddedilen gövdeli isteklerde dener ve çıktıya yazar. |
+| Orta | Bağlantı kesilince testteki yeniden deneme bütün istekleri kapsıyordu | Asıl neden giderildi: panel reddettiği isteğin gövdesini okumadan bağlantıyı kapatıyordu, yanıt bazen kayboluyordu. Yeniden deneme kaldırıldı, aynı ret 150 kez sınanıyor. |
 | Orta | Telefonda menü açılınca odak, gizli olan yeni düğmeye gidiyordu | Odak proje düğmesine gider. |
 | Düşük | Takılan ölçümün saklanmadığı gerçek önbellekle sınanmıyordu | Test eklendi. |
 | Düşük | Menü testi yalnızca kodda düğmelerin varlığına bakıyor | Davranış tarayıcıda elle denendi, otomatik tarayıcı testi sonraya kaldı. |

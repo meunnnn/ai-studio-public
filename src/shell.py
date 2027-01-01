@@ -33,7 +33,7 @@ def add(r: dict, text: str) -> None:
         r['rev'] += 1
 
 
-def start(p: str, command: str) -> str:
+def start(p: str, command: str, where: Path | None = None) -> str:
     command = str(command or '').strip()
     if not command or len(command) > 4000 or '\0' in command:
         raise ValueError('Komut boş veya çok uzun')
@@ -44,12 +44,16 @@ def start(p: str, command: str) -> str:
         if command in ('cls', 'clear'):
             r.update(text='', rev=r['rev'] + 1)
             return p
-        if not Path(r['cwd']).is_dir():
-            r['cwd'] = str(project.source(p))
+        if where:  # Kayıtlı komut kendi klasöründe çalışır, orası yoksa hiç çalışmaz
+            if not where.is_dir():
+                raise ValueError('Komutun klasörü bulunamadı')
+            r['cwd'] = str(where)
+        elif not Path(r['cwd']).is_dir():
+            r['cwd'] = r['root']
         mark = 'studio-' + secrets.token_hex(12)  # Komut bitince bulunduğu klasörü bildirir
         if platform_runtime.IS_WIN:
             text = '$ProgressPreference="SilentlyContinue";[Console]::OutputEncoding=[Text.Encoding]::UTF8\n' + \
-                   "Set-Location -LiteralPath '" + re.sub("(['\u2018\u2019\u201a\u201b])", r'\1\1', r['cwd']) + "'\n" + command + \
+                   "Set-Location -LiteralPath '" + re.sub("(['\u2018\u2019\u201a\u201b])", r'\1\1', r['cwd']) + "' -ErrorAction Stop\n" + command + \
                    '\n$studioTamam=$?; $studioKod=if($null -ne $LASTEXITCODE){$LASTEXITCODE}elseif($studioTamam){0}else{1}\n' + \
                    f'[Console]::Out.WriteLine("`n{mark}"+(Get-Location -PSProvider FileSystem).ProviderPath); exit $studioKod'
             # Dosyadan çalışır: satır içi komutta PowerShell hataları okunmaz bir XML olarak yazar

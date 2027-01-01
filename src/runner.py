@@ -54,7 +54,7 @@ def android(p: str) -> bool:
     return any('react-native' in s['cmd'] or 'expo' in s['cmd'] for s in plan(p)) and bool(shots.package(project.source(p)))
 
 
-def checked(p: str, steps) -> list[dict]:
+def checked(p: str, steps, most: int = 4) -> list[dict]:
     src, out = project.source(p), []
     if not src:
         raise ValueError('Önce projeye kod klasörü bağla')
@@ -68,8 +68,8 @@ def checked(p: str, steps) -> list[dict]:
         if not spot.is_dir() or not spot.is_relative_to(src.resolve()):
             raise ValueError('Klasör projenin içinde bulunamadı: ' + sub[:80])
         out.append(dict(name=str(s.get('name') or '').strip()[:30] or 'Uygulama', dir=sub, cmd=cmd))
-    if len(out) > 4:
-        raise ValueError('En çok 4 komut eklenebilir')
+    if len(out) > most:
+        raise ValueError(f'En çok {most} komut eklenebilir')
     return out
 
 

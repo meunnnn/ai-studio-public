@@ -71,6 +71,8 @@ def _default_config() -> dict:
         'projects': [],
         'project_paths': {},
         'project_runs': {},
+        'project_commands': {},
+        'editor': '',
         'project_access': {},
         'phone': {'approve': False, 'devices': []},
         'providers': {
@@ -110,12 +112,17 @@ def load() -> dict:
                     access = raw.get('project_access')
                     if isinstance(access, dict):
                         base['project_access'] = {k: v for k, v in access.items() if k in base['projects'] and v in ('oku', 'duzenle', 'komut')}
+                    steps_of = lambda v: [{f: str(s.get(f) or '') for f in ('name', 'dir', 'cmd')} for s in v if isinstance(s, dict)]
                     runs = raw.get('project_runs')
                     if isinstance(runs, dict):
-                        base['project_runs'] = {
-                            k: [{f: str(s.get(f) or '') for f in ('name', 'dir', 'cmd')} for s in v if isinstance(s, dict)]
-                            for k, v in runs.items() if k in base['projects'] and isinstance(v, list) and v
+                        base['project_runs'] = {k: steps_of(v) for k, v in runs.items() if k in base['projects'] and isinstance(v, list) and v}
+                    saved = raw.get('project_commands')
+                    if isinstance(saved, dict):
+                        base['project_commands'] = {
+                            k: {'root': v['root'], 'steps': steps_of(v['steps'])} for k, v in saved.items()
+                            if k in base['projects'] and isinstance(v, dict) and isinstance(v.get('root'), str) and isinstance(v.get('steps'), list)
                         }
+                    base['editor'] = raw['editor'] if isinstance(raw.get('editor'), str) else ''
                     phone = raw.get('phone')
                     if isinstance(phone, dict):
                         base['phone'] = {'approve': phone.get('approve') is True, 'devices': [
@@ -277,6 +284,7 @@ def remove_project(name: str) -> str:
         cfg['projects'].remove(name)
         cfg['project_paths'].pop(name, None)
         cfg['project_runs'].pop(name, None)
+        cfg['project_commands'].pop(name, None)
         cfg['project_access'].pop(name, None)
         save(cfg)
     return name
@@ -314,6 +322,25 @@ def set_project_run(project_name: str, steps: list) -> None:
         cfg['project_runs'].pop(project_name, None)
         if steps:
             cfg['project_runs'][project_name] = steps
+        save(cfg)
+
+
+def set_project_commands(project_name: str, root: str, steps: list) -> None:
+    """Proje kartındaki kayıtlı komutlar. Kaydedildikleri klasörle birlikte tutulur, başka klasörde geçmezler."""
+    with _lock:
+        cfg = load()
+        if project_name not in cfg['projects']:
+            raise ValueError('Proje bulunamadı')
+        cfg['project_commands'].pop(project_name, None)
+        if steps:
+            cfg['project_commands'][project_name] = {'root': root, 'steps': steps}
+        save(cfg)
+
+
+def set_editor(name: str) -> None:
+    with _lock:
+        cfg = load()
+        cfg['editor'] = name
         save(cfg)
 
 

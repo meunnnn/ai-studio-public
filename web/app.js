@@ -1275,9 +1275,32 @@ function previewDialog(url){
  const d=dialog('preview','Uygulama önizlemesi',h('div',{class:'rowed'},h('form',{class:'rowed grow',onsubmit:e=>{e.preventDefault();open()}},h('span',{class:'mut small',text:root.slice(7)}),path),button('Yenile',open,'btn'),sizes,out,button('Kapat',()=>d.close(),'btn')),h('div',{class:'stage'},frame),
   h('p',{class:'mut small',text:'Sayfa boş kalıyorsa uygulama çerçeve içinde açılmayı engelliyor olabilir. O zaman tarayıcıda aç.'}));return d}
 
+/* ---- proje kartı ---- */
+async function cardDialog(){
+ const project=S.project,load=()=>fetch('/card?project='+encodeURIComponent(project)).then(r=>r.json()).then(x=>{if(x.error)throw Error(x.error);return x});
+ let x;try{x=await load()}catch(e){return toast(e.message||'Proje kartı açılamadı.')}
+ const body=h('div',{class:'stack'}),wrong=h('p',{class:'wrong',role:'alert',hidden:true});let draft=null;
+ const fail=e=>{wrong.textContent=e.message;wrong.hidden=false},send=async b=>{wrong.hidden=true;try{return await post('card',{project,mark:x.mark,...b})}catch(e){fail(e)}};
+ const open=(w,name)=>async()=>{if(await send({do:'open',with:w}))toast(name+' açılıyor.')};
+ const keepRows=()=>{draft=[...body.querySelectorAll('.cmdrow')].map(r=>({name:r.children[0].value,cmd:r.children[1].value,dir:r.children[2].value}))};
+ const edit=list=>{draft=list;paint();const rows=body.querySelectorAll('.cmdrow');rows[rows.length-1]?.querySelector('input').focus()};
+ const row=(s,i)=>h('div',{class:'cmdrow'},h('input',{type:'text',value:s.name,maxlength:30,placeholder:'Ad','aria-label':'Komutun adı'}),h('input',{type:'text',value:s.cmd,maxlength:500,spellcheck:'false',placeholder:'örnek: npm test','aria-label':'Komut'}),h('input',{type:'text',value:s.dir,spellcheck:'false',placeholder:'alt klasör','aria-label':'Alt klasör, boşsa projenin kendisi'}),button(ic('x'),()=>{keepRows();draft.splice(i,1);paint()},'icon',{'aria-label':(s.name||'Komut')+' satırını kaldır',title:'Kaldır'}));
+ const line=s=>h('div',{class:'cmdline'},h('div',{class:'grow'},h('b',{text:s.name}),h('code',{text:s.cmd}),h('small',{class:'mut',text:s.dir?s.dir+' klasöründe':'projenin klasöründe'})),button('Çalıştır',async()=>{if(await send({do:'run',step:s})){d.close();terminalDialog(project)}},'btn',{'aria-label':s.name+' komutunu çalıştır'}));
+ function paint(){body.replaceChildren(...[
+  h('div',{class:'rowed'},h('code',{class:'grow path',text:x.path}),button('Yolu kopyala',()=>copy(x.path),'btn')),
+  h('div',{class:'rowed'},x.editors.map((e,i)=>button(e.name+' ile aç',open(e.id,e.name),'btn'+(i?'':' main'))),button('Klasörü aç',open('folder','Klasör'),'btn')),
+  !x.editors.length&&h('p',{class:'mut small',text:'Bu bilgisayarda Cursor veya VS Code bulunamadı.'}),
+  h('h3',{text:'Kayıtlı komutlar'}),
+  ...(draft?[h('form',{class:'stack',onsubmit:async e=>{e.preventDefault();keepRows();if(await send({do:'save',steps:draft})){draft=null;try{x=await load()}catch(e){fail(e)}paint()}}},draft.map(row),
+    h('div',{class:'rowed'},draft.length<12&&button('Satır ekle',()=>{keepRows();edit([...draft,{name:'',cmd:'',dir:''}])},'btn'),h('span',{class:'grow'}),button('Vazgeç',()=>{draft=null;wrong.hidden=true;paint()},'btn'),h('button',{type:'submit',class:'btn main',text:'Kaydet'})))]
+   :[...x.commands.map(line),!x.commands.length&&h('p',{class:'mut small',text:'Sık kullandığın bir komutu kaydet, sonra tek tıkla terminalde çalıştır. Komutları yalnızca sen başlatırsın, ajanlar kullanamaz.'}),
+    h('div',{class:'rowed'},x.ideas.map(s=>button([ic('plus',16),s.cmd+(s.dir?' ('+s.dir+')':'')],()=>edit([...x.commands,s]),'btn')),button(x.commands.length?'Düzenle':'Komut ekle',()=>edit(x.commands.length?x.commands.map(s=>({...s})):[{name:'',cmd:'',dir:''}]),'btn'))])
+ ].filter(Boolean))}
+ const d=dialog('small','Proje kartı',h('h2',{text:project}),body,wrong,h('div',{class:'rowed',style:'margin-top:16px'},h('span',{class:'grow'}),button('Kapat',()=>d.close(),'btn')));paint()}
+
 /* ---- terminal: yalnızca kullanıcı yazar ---- */
-async function terminalDialog(){
- const project=S.project;let rev=-1,x=null,timer,at=0;
+async function terminalDialog(project=S.project){
+ let rev=-1,x=null,timer,at=0;
  const get=()=>fetch('/terminal?project='+encodeURIComponent(project)+'&rev='+rev).then(r=>r.json()).then(r=>{if(r.error)throw Error(r.error);return r});
  const where=h('span',{class:'mut small grow'}),log=h('div',{class:'runlog term',tabindex:0,role:'log','aria-label':'Terminal çıktısı'}),input=h('input',{type:'text',autocomplete:'off',spellcheck:'false','aria-label':'Komut'}),wrong=h('p',{class:'wrong',role:'alert',hidden:true});
  const stop=button('Durdur',()=>go1('stop'),'btn');
@@ -1438,6 +1461,7 @@ menu($('projectButton'),$('projectMenu'),M=>[
  ...projects().map(p=>entry(null,p,()=>{M.close();setProject(p);if(S.view==='sohbet')go('#yeni');draw()},waitingProps(p).length?waitingProps(p).length+' onay bekliyor':null,{'aria-current':p===S.project?'true':null})),
  !REMOTE()&&entry('plus','Yeni proje oluştur',()=>{M.close();newProjectDialog()}),
  h('hr'),
+ data.code?.[S.project]&&!REMOTE()&&entry('board','Proje kartı',()=>{M.close();cardDialog()},'Editörde aç, kayıtlı komutlar'),
  S.project&&!REMOTE()&&entry('code','Kod klasörü',()=>{M.close();linkCode()},data.code?.[S.project]?.path||'Bağlı değil. Ajanlar yalnızca metin üretir'),
  data.code?.[S.project]?.android&&entry('phone','Android Studio\'da aç',()=>{M.close();act('open',{project:S.project}).then(ok=>ok!==undefined&&toast('Android Studio açılıyor.'))}),
  data.code?.[S.project]&&!REMOTE()&&entry('lock','Ajan yetkisi',()=>{M.close();accessDialog()},ACCESS.find(a=>a[0]===(data.access?.[S.project]||'duzenle'))[1]),

@@ -72,6 +72,7 @@ body:not(.test) #menubar{display:none}
 .choice{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px 16px;border:1px solid var(--p3);border-radius:12px;background:var(--p2);height:auto}.choice.on{border-color:var(--ink)}
 .ran{margin:10px 0;font-size:13.5px}.ran summary{cursor:pointer;color:var(--mut)}.ran div{display:flex;gap:12px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--p2)}.ran code{overflow-wrap:anywhere}.ran small{white-space:nowrap;color:var(--mut)}.ran .bad small{color:var(--bad)}
 .runlog{margin:14px 0;padding:12px;border-radius:10px;background:var(--p2);max-height:38vh;overflow:auto;font:12.5px/1.55 Consolas,ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmdrow{display:grid;grid-template-columns:130px 1fr 110px auto;gap:8px}.cmdrow input{min-width:0;width:100%}.cmdline{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--p3)}.cmdline code{display:block;margin:2px 0}.cmdline code,.path{font:13px/1.5 Consolas,ui-monospace,monospace;overflow-wrap:anywhere;min-width:0}.cmdline .grow{min-width:0}
 .runstep{display:grid;grid-template-columns:110px 1fr;gap:8px;margin-bottom:8px}.runstep input{min-width:0;width:100%}
 #projectButton span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #projectButton:hover{background:var(--p2)}
@@ -341,6 +342,7 @@ dialog iframe{display:block;width:100%;height:calc(100% - 56px);border:0;backgro
 .chip .icon{min-height:0;width:34px;height:34px}
 .rec>summary{grid-template-columns:auto 1fr}.rec>summary span:last-child{grid-column:1/-1}
 #people{order:-1;flex:1 0 100%}
+.cmdrow{grid-template-columns:1fr auto}.cmdrow input:nth-child(1){order:0}.cmdrow .icon{order:1}.cmdrow input:nth-child(2),.cmdrow input:nth-child(3){order:2;grid-column:1/-1}
 #jobsHead h1{flex:1}#jobsHead .steps{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto}#jobsHead .step{white-space:nowrap;flex:none}
 .plantasks .state{min-width:0}
 }

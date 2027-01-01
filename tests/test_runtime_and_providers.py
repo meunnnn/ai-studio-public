@@ -1366,6 +1366,79 @@ class HardeningTests(unittest.TestCase):
             for x in mine():
                 later.act(dict(do='drop', id=x['id']))
 
+    def test_project_card_opens_and_runs_only_what_the_user_saved(self):
+        import card, config, shell
+        code = self.code_project(**{'server/package.json': '{"scripts":{"test":"x"}}', 'package.json': '{"scripts":{"test":"y","build":"z"}}'})
+        self.assertEqual([(s['dir'], s['cmd']) for s in card.view(self.P)['ideas']], [('', 'npm run test'), ('', 'npm run build'), ('server', 'npm run test')])
+        self.assertEqual(card.commands(self.P), [], 'Öneri kendiliğinden kaydedilmez')
+        do = lambda **x: card.act(dict(dict(mark=card.mark(self.P)), **x, project=self.P))
+        py = f'& "{sys.executable}"' if os.name == 'nt' else f'"{sys.executable}"'
+        where = dict(name='Nerede', dir='server', cmd=py + ' -c "import os; print(os.getcwd())"')
+        for bad in ([dict(name='a', cmd='x', dir='../..')], [dict(name='a', cmd='a\nb')], [dict(name='a', cmd='x'), dict(name='a', cmd='y')],
+                    [dict(name=str(i), cmd='x') for i in range(card.MOST + 1)]):
+            with self.assertRaises(ValueError):
+                do(do='save', steps=bad)
+        self.assertEqual(do(do='save', steps=[where, dict(name='', cmd='')]), [where])
+        self.assertEqual(card.commands(self.P), [where])
+        for bad in (None, 'x', ['x'], {}):
+            with self.assertRaises(ValueError):
+                do(do='save', steps=bad)
+        self.assertEqual(card.commands(self.P), [where], 'Bozuk istek kayıtları silmez')
+        with self.assertRaises(ValueError, msg='Kaydedilmemiş komut çalışmaz'):
+            do(do='run', step=dict(where, cmd='baska'))
+        do(do='run', step=where)
+        r, end = shell.room(self.P), time.monotonic() + 30
+        while r['p'] and time.monotonic() < end:
+            time.sleep(0.03)
+        self.assertIn(str((code / 'server').resolve()).lower(), r['text'].replace('\n', '').lower())
+        # Kart açıkken klasör veya liste değişirse eski kart çalışmaz
+        seen, other = card.mark(self.P), self.tmp / 'baska'
+        (other / 'server').mkdir(parents=True)
+        config.set_project_code_path(self.P, str(other))
+        self.assertEqual(card.commands(self.P), [], 'Komutlar başka klasörde geçmez')
+        for x in (dict(do='run', step=where), dict(do='open', **{'with': 'folder'}), dict(do='save', steps=[])):
+            with self.assertRaises(ValueError):
+                do(mark=seen, **x)
+        config.set_project_code_path(self.P, str(code))
+        self.assertEqual(card.commands(self.P), [where], 'Aynı klasör bağlanınca geri gelir')
+        do(do='save', steps=[where, dict(name='İki', dir='', cmd='x')])
+        with self.assertRaises(ValueError, msg='Eski pencere yeni listeyi ezemez'):
+            do(mark=seen, do='save', steps=[])
+        shell.room(self.P)['cwd'] = str(code)
+        before = shell.room(self.P)['text']
+        (code / 'server/package.json').unlink()
+        (code / 'server').rmdir()
+        with self.assertRaises(ValueError, msg='Alt klasör yoksa komut başka yerde çalışmaz'):
+            do(do='run', step=where)
+        with self.assertRaises(ValueError):
+            shell.start(self.P, 'echo x', code / 'server')
+        self.assertEqual(shell.room(self.P)['text'], before)
+        # macOS ve Linux yolları
+        for mac, want in ((True, ['open', str(code)]), (False, ['xdg-open', str(code)])):
+            with mock.patch.multiple(card.platform_runtime, IS_WIN=False, IS_MAC=mac), mock.patch.object(card, 'launch') as run:
+                card.reveal(self.P, 'folder')
+                self.assertEqual(run.call_args[0][0], want)
+                if mac:
+                    with mock.patch.object(card, 'editor', return_value=Path('/Applications/Cursor.app')):
+                        card.reveal(self.P, 'cursor')
+                    self.assertEqual(run.call_args[0][0][:2] + run.call_args[0][0][3:], ['open', '-a', str(code)])
+        # Klasör adındaki işaretler komut sayılmaz, panelin ortamı editöre geçmez
+        app = self.tmp / 'Cursor.exe'
+        app.write_bytes(b'')
+        with mock.patch.object(card, 'editor', lambda n: app if n == 'cursor' else None), mock.patch.object(card.subprocess, 'Popen') as opened, \
+             mock.patch.dict(os.environ, {'ELECTRON_RUN_AS_NODE': '1'}):
+            self.assertEqual([e['id'] for e in card.view(self.P)['editors']], ['cursor'])
+            do(do='open', **{'with': 'cursor'})
+            self.assertEqual(opened.call_args[0][0][-1], str(code))
+            self.assertNotIn('ELECTRON_RUN_AS_NODE', opened.call_args[1]['env'])
+            self.assertNotIn('shell', opened.call_args[1])
+            for bad in ('code', 'cmd.exe', ''):
+                with self.assertRaises(ValueError):
+                    do(do='open', **{'with': bad})
+        self.assertEqual(config.load()['editor'], 'cursor')
+        do(do='save', steps=[])
+        self.assertNotIn(self.P, config.load()['project_commands'])
+
     def test_terminal_runs_what_the_user_types(self):
         import jobs, shell
         self.code_project(**{'a.js': 'let a = 1\n'})
@@ -1460,9 +1533,9 @@ class HardeningTests(unittest.TestCase):
                 self.assertEqual((status, got['phone'], got['prompts'], got['talks'], got['code'][self.P]['path']), (200, dict(remote=True, approve=False), None, '', ''))
                 self.assertNotIn(json.dumps(str(config.projects_dir()))[1:-1], json.dumps({k: v for k, v in got.items() if k != 'events'}))
                 self.assertFalse({'dataHome', 'repoPath'} & set(got['setup']) or any('maskedKey' in p or 'cliResolved' in p for p in got['setup']['providers'].values()))
-                closed_get = ('/setup', '/report', *(f'/{x}?project=' + urllib.parse.quote(self.P) for x in ('run', 'terminal', 'progress')), '/../config.json')
+                closed_get = ('/setup', '/report', *(f'/{x}?project=' + urllib.parse.quote(self.P) for x in ('run', 'card', 'terminal', 'progress')), '/../config.json')
                 self.assertEqual([ask(p, cookie=cookie)[0] for p in closed_get], [403] * len(closed_get))
-                closed_post = ('/run', '/terminal', '/access', '/settings', '/providers/save', '/phone', '/updates/install', '/shutdown', '/projects/add', '/link', '/decision', '/pause', '/mcp', '/back')
+                closed_post = ('/run', '/card', '/terminal', '/access', '/settings', '/providers/save', '/phone', '/updates/install', '/shutdown', '/projects/add', '/link', '/decision', '/pause', '/mcp', '/back')
                 self.assertEqual([ask(p, '{}', cookie)[0] for p in closed_post], [403] * len(closed_post))
                 self.assertEqual(ask('/note', json.dumps(dict(project=self.P, text='Telefondan not')), cookie)[0], 200)
                 self.assertTrue(any(e.get('body') == 'Telefondan not' for e in jobs.rows()))
@@ -1496,26 +1569,31 @@ class HardeningTests(unittest.TestCase):
         studio.host = f'127.0.0.1:{studio.PORT}'
         threading.Thread(target=srv.serve_forever, daemon=True).start()
 
-        def status(path, body=None, refused=False, again=3):
+        def status(path, body=None):
             req = urllib.request.Request(f'http://{studio.host}{path}', data=body, headers={'Origin': 'http://' + studio.host, 'X-Studio': '1'})
             try:
                 with urllib.request.urlopen(req, timeout=10) as r:
                     return r.status
             except urllib.error.HTTPError as err:
                 return err.code
-            except (ConnectionAbortedError, ConnectionResetError):
-                # Panel gövdeyi okumadan reddeder; Windows bazen yanıtı iletmeden bağlantıyı keser
-                if not (platform_runtime.IS_WIN and refused and body and again):
-                    raise
-                print('bağlantı kesildi, yeniden deneniyor:', path, file=sys.stderr)
-                return status(path, body, refused, again - 1)
         try:
             self.assertEqual(status('/'), 200)
             code = "import urllib.request,sys;print(urllib.request.urlopen(sys.argv[1]).status)"
             other = subprocess.run([sys.executable, '-c', code, f'http://{studio.host}/'], capture_output=True, text=True, timeout=30)
             self.assertEqual(other.stdout.strip(), '200', 'Kullanıcının kendi tarayıcısı girebilmeli: ' + other.stderr[-300:])
             with mock.patch.object(platform_runtime, 'trusted_client', return_value=False):
-                self.assertEqual([status('/'), status('/events'), status('/decision', b'{}', True), status('/run', b'{}', True)], [403] * 4)
+                self.assertEqual([status('/'), status('/events'), status('/decision', b'{}'), status('/run', b'{}'), status('/card', b'{}'), status('/card')], [403] * 6)
+                self.assertEqual([status('/job', b'x' * 5000) for _ in range(150)], [403] * 150, 'Ret yanıtı her seferinde ulaşır')
+                with socket.create_connection(('127.0.0.1', studio.PORT), timeout=10) as slow:  # Gövdeyi damla damla yollayan
+                    slow.sendall(b'POST /job HTTP/1.1\r\nHost: x\r\nContent-Length: 60000\r\n\r\n')
+                    began, slow_reply = time.monotonic(), b''
+                    slow.settimeout(0.1)
+                    while not slow_reply and time.monotonic() - began < 6:
+                        with contextlib.suppress(TimeoutError):
+                            slow.sendall(b'x')
+                            slow_reply = slow.recv(100)
+                    self.assertIn(b' 403 ', slow_reply)
+                    self.assertLess(time.monotonic() - began, 3)
                 self.assertEqual(status('/ping'), 200)
             if platform_runtime.IS_WIN:
                 self.assertFalse(platform_runtime.trusted_client(1, studio.PORT), 'Sahibi bulunamayan bağlantı kabul edilmez')

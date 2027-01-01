@@ -18,6 +18,7 @@
 | Uygulama önizlemesi | [QA](12-onizleme-qa.md) | [İnceleme](12-onizleme-kod-inceleme.md) |
 | Telefondan erişim | [QA](13-telefon-qa.md) | [İnceleme](13-telefon-kod-inceleme.md) |
 | Kapanabilen sol menü ve takılan testler (1.3.0) | [QA](14-menu-ve-takilan-test-qa.md) | [İnceleme](14-menu-ve-takilan-test-kod-inceleme.md) |
+| Proje kartı (1.3.0) | [QA](15-proje-karti-qa.md) | [İnceleme](15-proje-karti-kod-inceleme.md) |
 
 ## İncelemede bulunup değiştirilmeyen
 

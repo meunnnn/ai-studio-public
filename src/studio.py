@@ -200,6 +200,23 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(data)
                 left -= len(data)
 
+    def send_error(self, code, *a, **k):
+        """Reddedilen isteğin küçük gövdesi okunur; okunmadan kapanan bağlantıyı Windows ve macOS yanıtla birlikte koparabilir."""
+        if code == 403 and self.command == 'POST':
+            old = self.connection.gettimeout()
+            with contextlib.suppress(OSError, ValueError):
+                left, end = min(int(self.headers.get('Content-Length') or '0'), 65536), time.monotonic() + 1
+                while left > 0 and time.monotonic() < end:  # Yavaş gönderen de toplam bir saniyeden çok bekletemez
+                    self.connection.settimeout(max(0.01, end - time.monotonic()))
+                    part = self.rfile.read1(left)
+                    if not part:
+                        break
+                    left -= len(part)
+            with contextlib.suppress(OSError):
+                self.connection.settimeout(old)
+            self.close_connection = True
+        super().send_error(code, *a, **k)
+
     def known(self) -> bool:
         """Ajanın korumalı alandaki komutu veya testi paneli kullanamaz: kendi değişikliğini onaylayamaz, kayıtları okuyamaz."""
         if platform_runtime.trusted_client(self.client_address[1], PORT):
@@ -257,6 +274,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(json.dumps(shell.view(proj_param, int((query.get('rev') or ['-1'])[0])), ensure_ascii=False).encode('utf8'))
             except ValueError as err:
                 return self.send(json.dumps({'error': str(err)[:200]}, ensure_ascii=False).encode('utf8'))
+        if route == '/card' and proj_param in jobs.projects():
+            import card
+            try:
+                return self.send(json.dumps(card.view(proj_param), ensure_ascii=False).encode('utf8'))
+            except ValueError as err:
+                return self.send(json.dumps({'error': str(err)[:200]}, ensure_ascii=False).encode('utf8'))
         if route == '/run' and proj_param in jobs.projects():
             import runner
             return self.send(json.dumps(runner.detail(proj_param), ensure_ascii=False).encode('utf8'))
@@ -308,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
         json_routes = {
             '/job', '/steer', '/later', '/cancel', '/back', '/decision', '/effort', '/retry', '/finish',
             '/note', '/link', '/ledger', '/inspect', '/board', '/without',
-            '/ideas', '/kit', '/shots', '/open', '/run', '/terminal', '/access', '/phone',
+            '/ideas', '/kit', '/shots', '/open', '/run', '/card', '/terminal', '/access', '/phone',
             '/providers/save', '/providers/test', '/settings', '/updates/check', '/updates/auto', '/updates/install',
             '/projects/add', '/projects/remove',
         }
@@ -371,6 +394,9 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == '/terminal':
                     import shell
                     return self.send(json.dumps({'id': shell.act(x)}).encode('utf8'))
+                if self.path == '/card':
+                    import card
+                    return self.send(json.dumps({'id': card.act(x)}, ensure_ascii=False).encode('utf8'))
                 if self.path == '/run':
                     import runner
                     return self.send(json.dumps({'id': runner.act(x)}, ensure_ascii=False).encode('utf8'))
