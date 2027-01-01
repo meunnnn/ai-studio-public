@@ -13,8 +13,9 @@ KARAR: ekibin uyması gereken yeni bir karar verdiysen. Kullanıcı mesajında k
 BULGU: önemli · dosya:satır · başkasının düzeltmesi veya bilmesi gereken gerçek hata (önemsizse küçük)
 İTİRAZ #no: defterdeki bir karar veya bulgu yanlışsa gerekçen
 KAPANDI #no: bir bulgunun artık geçerli olmadığını nasıl doğruladığın
+UYGULANDI #no: defterdeki bir kararı bu değişiklikte yerine getirdiysen değişen dosyaların yolu ve nasıl
 Defterde olanı yineleme, gerekmiyorsa hiç yazma."""
-MARK = re.compile(r'^[\s>•*#\-]*(KARAR|BULGU|[İI]T[İI]RAZ|KAPANDI)\b[\s*]*(\([^)\n]{1,24}\))?[\s*]*((?:#\s*\d+(?:\s*(?:,|ve)\s*)?)*)[\s*]*[:：]\**\s*(\S.*)$')
+MARK = re.compile(r'^[\s>•*#\-]*(KARAR|BULGU|[İI]T[İI]RAZ|KAPANDI|UYGULANDI)\b[\s*]*(\([^)\n]{1,24}\))?[\s*]*((?:#\s*\d+(?:\s*(?:,|ve)\s*)?)*)[\s*]*[:：]\**\s*(\S.*)$')
 PLAIN = re.compile(r'^[\s>•*#\-]*karar\s*[:：]\s*(\S.*)$', re.I)
 LEVEL = re.compile(r'^\W*(önemli|kritik|küçük)\b\W*(?:[·:,\-–|]\s*)?', re.I)
 
@@ -29,7 +30,7 @@ def found(text):
         m = None if fence else MARK.match(line)
         if not m:
             continue
-        kind = {'KARAR': 'karar', 'BULGU': 'bulgu', 'ITIRAZ': 'itiraz', 'KAPANDI': 'kapandı'}[m[1].replace('İ', 'I')]
+        kind = {'KARAR': 'karar', 'BULGU': 'bulgu', 'ITIRAZ': 'itiraz', 'KAPANDI': 'kapandı', 'UYGULANDI': 'uygulandı'}[m[1].replace('İ', 'I')]
         said = (m[2] or '').strip('()').casefold()
         body = m[4].strip().strip('*').strip()
         level = ''
@@ -45,8 +46,9 @@ def found(text):
     kept = []
     talk = 0
     for x in out:
-        talk += x[0] != 'kapandı'
-        if x[0] == 'kapandı' or talk <= MANY:
+        note = x[0] in ('kapandı', 'uygulandı')
+        talk += not note
+        if note or talk <= MANY:
             kept.append(x)
     return kept
 
@@ -123,7 +125,7 @@ def read(p, items):
             out[e['no']] = dict(
                 no=e['no'], type=kind, who=e['who'], via=e.get('via', ''), at=e['at'],
                 text=e['body'], level=e.get('level', ''), on=e.get('on'), job=e.get('job', ''),
-                thread=e.get('thread', ''), source=e.get('source', ''),
+                thread=e.get('thread', ''), source=e.get('source', ''), replaces=e.get('replaces'),
                 roles={e['role']} if e.get('role') else set(), draft=bool(e.get('draft')),
                 state='açık', by='', how='', moved='', fix='',
                 seen={teller: e['at']} if teller in config.ALL_AGENTS else {},
@@ -243,6 +245,10 @@ def absorb(j, who, text, level='küçük', writing=False, slot='', at_job='', **
                     else:
                         move(p, who, no, 'kapandı', body, **spot, **({'role': role} if role else {}))
                     got.append(no)
+            elif kind == 'uygulandı':
+                for no in nums if writing and not role else ():  # Yalnızca değişikliği yazan bildirebilir
+                    if no in now and now[no]['type'] == 'karar' and alive(now[no]):
+                        record(who, 'Defter', f'{p} · #{no} uygulandı bildirimi', ' '.join(body.split())[:LONG], project=p, entry='uygulama', on=no, **spot)
             elif kind == 'itiraz':
                 on = next((no for no in nums if no in now and alive(now[no]) and now[no]['type'] != 'itiraz'), None)
                 if on is None or any(x['type'] == 'itiraz' and x['on'] == on and x['who'] == who and alive(x) for x in now.values()):
@@ -424,8 +430,10 @@ def publish(p):
 
 
 def listing(p):
+    import trail
+    paths = trail.view(p)
     return dict(
-        items=[{**x, 'roles': sorted(x['roles'])} for x in sorted(book(p).values(), key=lambda x: -x['no'])],
+        items=[{**x, 'roles': sorted(x['roles']), **({'trail': paths.get(x['no'])} if x['type'] == 'karar' else {})} for x in sorted(book(p).values(), key=lambda x: -x['no'])],
         news=happenings(p, 12)[::-1],
     )
 
@@ -448,7 +456,7 @@ def act(x):
             txt = jobs.checked(x['text'], LONG)
             if y['type'] != 'karar' or not alive(y):
                 raise ValueError('Yalnızca geçerli karar değiştirilebilir')
-            no = add(p, 'Kullanıcı', 'karar', txt)
+            no = add(p, 'Kullanıcı', 'karar', txt, replaces=y['no'])
             move(p, 'Kullanıcı', y['no'], 'kaldırıldı', f'Yerine #{no} geldi')
             return no
         states = {

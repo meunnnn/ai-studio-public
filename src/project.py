@@ -326,12 +326,14 @@ def propose(j: dict, who: str, base: Path, slot: str = 'ekip', checks=(), warn: 
         for e in (([instead] if instead['proposal'] else []) if instead else undecided(rows(), j['thread'])):
             if instead or (e['job'] == j['job'] and e.get('slot') == slot) or (before and e['proposal'] == before['proposal']):
                 record('Studio', 'Geliştirme', 'Yenilendi · ' + e['title'], project=j['project'], job=e['job'], ref=e['proposal'], decision='Yenilendi', next=key)
+        import trail
+        tied = [] if instead else trail.links(j, slot, [f['path'] for f in files])
         label = files[0]['path'].split('/')[-1] + (f' ve {len(files) - 1} dosya' if len(files) > 1 else '')
         record(
             who, 'Geliştirme', label + ' · Onay bekliyor', note,
             proposal=key, pack=True, slot=slot, file=label, project=j['project'], job=j['job'],
             files=[{k: f[k] for k in ('path', 'kind', 'add', 'cut')} for f in files],
-            checks=list(checks), **({'warn': warn} if warn else {}), **extra,
+            checks=list(checks), **({'warn': warn} if warn else {}), **({'links': tied} if tied else {}), **extra,
         )
     import review
     review.status(j['project'])

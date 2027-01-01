@@ -1,7 +1,7 @@
 {
   "package": "ai-studio-public",
   "edition": "V1.0-public",
-  "file_count": 89,
+  "file_count": 92,
   "files": {
     ".gitattributes": {
       "sha256": "73dc3ca1c78ddaaca010a1436ffcf90d07a8c770eae44ffee3f49c7e4cba55bf",
@@ -32,8 +32,8 @@
       "bytes": 5744
     },
     "README.md": {
-      "sha256": "6a68bac3f39e17138c854e838b44265780e10149525562c203c64631d8d849ca",
-      "bytes": 14000
+      "sha256": "93d7b4c14cf72630d3175e418ca9ba88f3fca0ae9a5c6771a7fab51dd5aed874",
+      "bytes": 13987
     },
     "docs/CONTRIBUTING.md": {
       "sha256": "55bfb59545b475ef2e8f5c9001c46d820b78fb00e9be1b2e5c3540f8e82dda42",
@@ -180,12 +180,20 @@
       "bytes": 1419
     },
     "docs/kalite/17-bildirim-ve-uyanik-tutma-qa.md": {
-      "sha256": "f29e741810cb7a5782e38adf1168a735c94f60074b504b00e5df04e42c19f6ef",
-      "bytes": 1843
+      "sha256": "5c256d146b9a3a53bc8469cbc4d81f9482c885d71985fdf54bb9b1c966b3a5b8",
+      "bytes": 1845
+    },
+    "docs/kalite/18-ayarlar-ve-karar-izi-kod-inceleme.md": {
+      "sha256": "a19a77e809b36d82b8e3590fdd9361581a871023ac78d57496b820665e63bd43",
+      "bytes": 1349
+    },
+    "docs/kalite/18-ayarlar-ve-karar-izi-qa.md": {
+      "sha256": "c66ef7c1f63194366a908733338d3ac3d88eb002c76668397b760749ceccda2e",
+      "bytes": 1754
     },
     "docs/kalite/README.md": {
-      "sha256": "f9b7a10f0dac378c27d9ec8f0c3a5aabaa981f52867412281351bd528581915c",
-      "bytes": 2353
+      "sha256": "0f161f0b8559a76fdfd31ceb2ccd7bd09619ba73a7baf6e91636ee7458fd71bb",
+      "bytes": 2498
     },
     "src/autopilot.py": {
       "sha256": "fa6234ab467525a7c83222a1cc1a38787946de23919fcf48c860a16825d90365",
@@ -208,8 +216,8 @@
       "bytes": 9751
     },
     "src/config.py": {
-      "sha256": "47885c2e613ee49e806e23be024878c20973fa292a6bd2162c3418c45d16396b",
-      "bytes": 19807
+      "sha256": "c8444bbd45488e9a05cdf3388f1d6bf95dd3933ed0156b308498efeb51c5f3e0",
+      "bytes": 20378
     },
     "src/crew.py": {
       "sha256": "dc26b6b108e3cafa1c0344f65ebb75b1286a99aa0d5df801cdbface9bafaff69",
@@ -224,8 +232,8 @@
       "bytes": 4859
     },
     "src/drift.py": {
-      "sha256": "7972b918646ae387d674d6b2860953fdbd86c9cd7c236b869e204efb9cc20ed0",
-      "bytes": 15670
+      "sha256": "a9d3bbc7662a87d0c43ef772caf7f8fd77ab7d497df4af77766b5a9840092ee6",
+      "bytes": 15691
     },
     "src/guard.py": {
       "sha256": "df5d27fbe4a961257d4898172f57812c25f7597c6da992839819f6ea29cf8fb8",
@@ -252,12 +260,12 @@
       "bytes": 4069
     },
     "src/ledger.py": {
-      "sha256": "b96ae6d5fa8465d9e8648ff4338df44a10b8db4bbe1d229d63990141e09d6d8d",
-      "bytes": 22515
+      "sha256": "75dfdcc773e7169643bd56aa7bf4a26866dce1ad6f15c01bbca823e3e3dad467",
+      "bytes": 23239
     },
     "src/notify.py": {
-      "sha256": "d589d8561769e133c8e986a6144322f431a033c971ff3865bef32e093b5c60d4",
-      "bytes": 8718
+      "sha256": "e4a3aa4ace6cc200eed118ebc4a87c12c147b6842766884a8bb0a2bb9b1c2854",
+      "bytes": 8817
     },
     "src/phone.py": {
       "sha256": "7e71b277149b77e864f63a5591168236054e73f0ff033afacfbd181cd1122973",
@@ -268,8 +276,8 @@
       "bytes": 23002
     },
     "src/project.py": {
-      "sha256": "4a5bf120d233df826139f6a0e8d570bd26ffd0adc0b50fbee766871376177df3",
-      "bytes": 18866
+      "sha256": "706a4b7ee0f2c1bd51c160dcf86ad3faf4c86b6d8c9f52d18d5391755012714d",
+      "bytes": 19007
     },
     "src/providers.py": {
       "sha256": "6f00d870b27192a86ab45f8e4f130704a5ab543b7f78f15830393e315c7453ee",
@@ -312,12 +320,16 @@
       "bytes": 4156
     },
     "src/studio.py": {
-      "sha256": "ba08ede0ea6986e523fab3cc76041b16bf125a2edaadf75a65262939936dd9ed",
-      "bytes": 34438
+      "sha256": "087f991cd8d5fa9109dd7748155daf9308b0163c2cef39bf43b7b35261f0bb8b",
+      "bytes": 34646
     },
     "src/terminal.py": {
       "sha256": "63c8e47f8f66bc40ba40766955d7c553b2fc854dd017610db911cccc0f682438",
       "bytes": 10178
+    },
+    "src/trail.py": {
+      "sha256": "1df102d706239fce50dcb1b236241b9aa62bf592e0fcbba941c7321e232e4558",
+      "bytes": 4936
     },
     "src/updates.py": {
       "sha256": "5901a048e1bdc275d57223694c1a246e9c7271a13db4f7580e1228af3d1f0fbd",
@@ -332,32 +344,32 @@
       "bytes": 2970
     },
     "tests/test_runtime_and_providers.py": {
-      "sha256": "1ae835eb6f96bc480afb785cd976f161ac917213c252bc9350d82490c449a76e",
-      "bytes": 110707
+      "sha256": "2b30c6d3689baefe4af4c2af5847f1239e00ce3ee7193f2b0f20c9bf65fcf6b8",
+      "bytes": 116711
     },
     "tools/build_app.py": {
       "sha256": "6ed5003fb1e14a37a162882fcb4c6eac2ca815d874e84d4b96d2035e76698ec0",
       "bytes": 7896
     },
     "tools/export_public.py": {
-      "sha256": "ab7757e3ff83a6a1f4dabac2fb549f14689f954aa0663312978a8a9ff0cb1344",
-      "bytes": 11244
+      "sha256": "17bc07799aa5c57e2e03a543bde2a482313fa0890f1186850ec3fd3ae2443aaa",
+      "bytes": 11372
     },
     "tools/requirements-app.txt": {
       "sha256": "c1b06eba52cdf89d51e369476f4441e72b66febb8b3a930e4160da13870a11e0",
       "bytes": 131
     },
     "web/app.css": {
-      "sha256": "546decfc3510bf2047632b8cc179d8702e9bf8140cf21fb3b9b5884ca127de62",
-      "bytes": 35207
+      "sha256": "fd4037fb01706f7942166f4656ab3ff43800352dc7ec7d50b3e8b55c923e85e4",
+      "bytes": 36010
     },
     "web/app.js": {
-      "sha256": "993819a080d72fbb0dff6d993ccf024282477098f2f16a117e377b28fd17d990",
-      "bytes": 174980
+      "sha256": "2713ea7db54d5071c9d3f8a9c9c2a07b1b97ad6451ceff2818c2be87825bbac0",
+      "bytes": 179345
     },
     "web/panel.html": {
-      "sha256": "6d8d0779a55fb9093bcb05066c8768b9b8fd1d354a8c4e40c0856134c4c25d32",
-      "bytes": 5209
+      "sha256": "c974b5c39332484cd85d4960a653dff1532f54cb8d7700f16617a9388f0e5abc",
+      "bytes": 5176
     }
   }
 }

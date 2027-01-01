@@ -26,6 +26,8 @@ COMING_SOON = [
     {'id': 'Meta', 'name': 'Meta Llama', 'vendor': 'Meta AI', 'badge': 'Yakında', 'desc': 'Llama sağlayıcı entegrasyonu yakında eklenecek.'},
 ]
 
+QUIET = ('bekliyor', 'bitti', 'durdu')  # Ayrı ayrı susturulabilen bildirimler
+
 _lock = threading.RLock()
 
 
@@ -74,6 +76,7 @@ def _default_config() -> dict:
         'project_commands': {},
         'editor': '',
         'notify': True,
+        'quiet': [],
         'awake': True,
         'project_access': {},
         'phone': {'approve': False, 'devices': []},
@@ -104,6 +107,7 @@ def load() -> dict:
                     base['parallel'] = raw['parallel'] if raw.get('parallel') in (1, 2, 3) and raw['parallel'] is not True else 2
                     for on in ('check_updates', 'notify', 'awake'):  # Kapatılmadıkça açık
                         base[on] = raw.get(on) is not False
+                    base['quiet'] = [k for k in QUIET if k in raw['quiet']] if isinstance(raw.get('quiet'), list) else []
                     projs = [str(p).strip() for p in (raw.get('projects') or []) if isinstance(p, str) and str(p).strip()]
                     base['projects'] = list(dict.fromkeys(projs))
                     paths = raw.get('project_paths')
@@ -387,6 +391,17 @@ def switch(name: str, on: bool) -> bool:
     with _lock:
         cfg = load()
         cfg[name] = bool(on)
+        save(cfg)
+    return bool(on)
+
+
+def hush(kind: str, on: bool) -> bool:
+    """Bir bildirim türünü susturur veya yeniden açar."""
+    if kind not in QUIET:
+        raise ValueError('Bildirim türü bulunamadı')
+    with _lock:
+        cfg = load()
+        cfg['quiet'] = [k for k in QUIET if (on if k == kind else k in cfg['quiet'])]
         save(cfg)
     return bool(on)
 

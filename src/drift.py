@@ -80,7 +80,7 @@ def split(e: dict, names: set, decide) -> None:
             if project.clash(e):
                 raise ValueError('Kod bu arada değişti, seçim uygulanmadı')
             first = propose(j, e['who'], bases[0], slot, seen, '\n'.join(x for x in (e.get('warn'), why) if x), e['body'], instead=e, part=True, **mine)
-            propose(j, e['who'], bases[1], slot + '-kalan', (), e.get('warn', ''), e['body'], instead=dict(proposal='', title='', job=e['job']), part=True, **others)
+            propose(j, e['who'], bases[1], slot + '-kalan', (), e.get('warn', ''), e['body'], instead=dict(proposal='', title='', job=e['job']), part=True, split=e['proposal'], **others)
             if not why:
                 decide(first)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as err:

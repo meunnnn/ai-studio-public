@@ -956,7 +956,7 @@ class HardeningTests(unittest.TestCase):
         config.set_project_code_path(self.P, str(code))
         return code
 
-    def offer(self, job, edits):
+    def offer(self, job, edits, said='', writing=True):
         """Ajanın kopyada yaptığı değişikliği onaya sunar."""
         import project, studio
         j = dict(job=job, project=self.P, thread=job)
@@ -964,6 +964,9 @@ class HardeningTests(unittest.TestCase):
         base = project.prepare(self.P, job, 'claude')
         for name, text in edits.items():
             (base / 'kod' / name).write_bytes(text.encode())
+        if said:
+            import ledger
+            ledger.absorb(j, 'Claude', said, writing=writing, slot='is:Claude')
         key = project.propose(j, 'Claude', base, 'Claude', note='Değişti')
         studio.record('Studio', 'Sohbet', 'iş', 'Bitti', phase='Bitti', **j)
         return key
@@ -1476,6 +1479,82 @@ class HardeningTests(unittest.TestCase):
             awake.tick()
             self.assertEqual(len(asked), 4)
 
+    def test_a_decision_is_tied_only_to_changes_that_carry_it(self):
+        import drift, ledger, review, trail
+        self.code_project()
+        no = ledger.add(self.P, 'Kullanıcı', 'karar', 'Düğmeler mavi olacak')
+        seen = lambda: trail.view(self.P).get(no)
+        new = lambda: uuid.uuid4().hex[:10]
+        # Yazmayanın ve pakette olmayan dosyanın bildirimi, bir de benzer sözler bağ kurmaz
+        self.offer(new(), {'a.txt': '1\n'}, f'UYGULANDI #{no}: a.txt', writing=False)
+        self.offer(new(), {'a.txt': '1\n'}, f'UYGULANDI #{no}: b.txt içinde')
+        self.offer(new(), {'a.txt': '1\n'}, f'UYGULANDI #{no}: gerekli düzenlemeyi yaptım')
+        self.offer(new(), {'a.txt': '1\n'}, 'Düğmeler mavi olacak, a.txt değişti')
+        self.offer(new(), {'a.txt': '1\n'}, f'UYGULANDI #{no + 50}: a.txt')
+        self.assertIsNone(seen())
+        with mock.patch.object(drift, 'follow_later'):
+            key = self.offer(new(), {'a.txt': '2\n', 'b.txt': '2\n'}, f'UYGULANDI #{no}: a.txt düğmesi mavi')
+            got = seen()
+            self.assertEqual((got['state'], got['changes'][0]['files'], got['changes'][0]['who']), ('bekliyor', ['a.txt'], ['Claude']))
+            review.decide({'id': key, 'action': 'Onayla'})
+            self.assertEqual(seen()['state'], 'uygulandı')
+            review.decide({'id': key, 'action': 'Geri al'})
+            self.assertEqual(seen()['state'], 'geri alındı')
+            key = self.offer(new(), {'a.txt': '4\n'}, f'UYGULANDI #{no}: a.txt ve eksik.js')
+            review.decide({'id': key, 'action': 'Onayla'})
+            self.assertEqual(seen()['state'], 'kısmen', 'Söylenen dosyalardan biri pakette yoksa tam sayılmaz')
+            review.decide({'id': key, 'action': 'Geri al'})
+            # İki dosyaya dağılan karar: birini seçip onaylamak tam onay sayılmaz
+            key = self.offer(new(), {'a.txt': '3\n', 'b.txt': '3\n'}, f'UYGULANDI #{no}: a.txt ve b.txt')
+            drift.split(self.pack_of(key), {'a.txt'}, lambda new: review.decide({'id': new, 'action': 'Onayla'}))
+            self.assertEqual(seen()['state'], 'kısmen')
+        item = next(x for x in ledger.listing(self.P)['items'] if x['no'] == no)
+        self.assertEqual(item['trail']['state'], 'kısmen')
+        newer = ledger.act(dict(project=self.P, action='değiştir', no=no, text='Düğmeler yeşil olacak'))
+        self.assertEqual(ledger.book(self.P)[newer]['replaces'], no)
+        self.assertIsNone(trail.view(self.P).get(newer), 'Yeni karar eskisinin bağını almaz')
+
+    def test_split_and_renewed_changes_keep_an_honest_trail(self):
+        import trail
+        packs, out = [], []
+        link = lambda *files: [dict(no=3, who=['Claude'], how='x', files=list(files), missing=[])]
+        pack = lambda key, files, **kw: packs.append(dict(pack=True, project='P', job='J', at='2027-01-01T10:00:00+00:00', proposal=key, file=files[0], files=[dict(path=f) for f in files], checks=[], **kw))
+        say = lambda key, what, **kw: packs.append(dict(project='P', job='J', at='2027-01-01T11:00:00+00:00', ref=key, decision=what, **kw))
+        with mock.patch.object(trail, 'rows', lambda: packs):
+            state = lambda: (trail.view('P').get(3) or {}).get('state')
+            pack('a', ['x.js', 'y.js'], links=link('x.js', 'y.js'))
+            say('a', 'Yenilendi', next='b')
+            pack('b', ['x.js'], part=True, split='a')
+            pack('c', ['y.js'], part=True, split='a')
+            say('b', 'Onayla')
+            self.assertEqual(state(), 'kısmen', 'Seçilen dosyaların onayı tam onay değildir')
+            say('c', 'Onayla')
+            self.assertEqual(state(), 'uygulandı')
+            packs.clear()
+            pack('a', ['x.js', 'y.js'], links=link('x.js', 'y.js'))
+            say('a', 'Yenilendi', next='b')
+            pack('b', ['x.js'])
+            say('b', 'Onayla')
+            self.assertEqual(state(), 'kısmen', 'Yenilenirken bir dosya kaybolduysa tam sayılmaz')
+            packs[2]['links'] = link('x.js')
+            self.assertEqual(state(), 'kısmen', 'Daha dar yeni bildirim önceki kapsamı silmez')
+            packs.clear()
+            pack('a', ['x.js'], links=link('x.js'))
+            say('a', 'Yenilendi', next='b')
+            pack('b', ['z.js'])
+            self.assertIsNone(state(), 'Yeni sürümde o dosya değişmiyorsa bağ kalmaz')
+            say('b', 'Yenilendi', next='d')
+            pack('d', ['x.js'], back='a')
+            self.assertEqual((state(), [c['proposal'] for c in trail.view('P')[3]['changes']]), ('bekliyor', ['d']))
+            # Aynı adlı iki dosya ayırt edilemez, tam yol edilir; ekipten gelen bildirimler birleşir
+            names = ['on/index.ts', 'arka/index.ts', 'b.ts']
+            self.assertEqual([trail.match(s, names) for s in ('index.ts', 'on/index.ts', 'B.ts', './b.ts')], ['', 'on/index.ts', 'b.ts', 'b.ts'])
+            packs[:] = [dict(entry='uygulama', job='J', on=3, who=w, slot=s, body=t) for w, s, t in (('Claude', 'Geliştirme', 'arka/index.ts Node.js ile'), ('Codex', 'Düzeltme', 'b.ts'))]
+            self.assertEqual(trail.links(dict(job='J'), 'ekip', names), [dict(no=3, who=['Claude', 'Codex'], how='b.ts', files=['arka/index.ts', 'b.ts'], missing=[])])
+            self.assertEqual(trail.links(dict(job='J'), 'Claude', names), [])
+            packs[0]['body'] = 'b.ts ve c.dart'
+            self.assertEqual(trail.links(dict(job='J'), 'ekip', names)[0]['missing'], ['c.dart'])
+
     @unittest.skipIf(os.name == 'nt', 'Windows yardımcı süreç kullanmaz')
     def test_wake_helper_leaves_no_process_behind(self):
         import awake
@@ -1543,6 +1622,12 @@ class HardeningTests(unittest.TestCase):
             jobs.event(c, 'Studio', 'Bitti', 'x')
             jobs.event(dict(job(), thread='z'), 'Studio', 'Kesildi', 'x')
             self.assertEqual(later(), [(self.P, '1 onay bekliyor, 1 iş yarıda kaldı.')], 'Peş peşe gelenler tek bildirimdir')
+            config.hush('bekliyor', True)
+            jobs.event(c, 'Studio', 'Bitti', 'x')
+            jobs.event(dict(job(), thread='z'), 'Studio', 'Kesildi', 'x')
+            self.assertEqual(later(), [(self.P, notify.TEXT['durdu'])], 'Susturulan tür haber edilmez, diğerleri edilir')
+            config.hush('bekliyor', False)
+            self.assertEqual(config.load()['quiet'], [])
             config.switch('notify', False)
             self.addCleanup(config.switch, 'notify', True)
             jobs.event(c, 'Studio', 'Bitti', 'x')

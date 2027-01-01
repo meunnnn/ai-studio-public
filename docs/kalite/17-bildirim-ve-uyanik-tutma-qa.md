@@ -1,7 +1,7 @@
 # QA: Bildirim ve uyanık tutma
 > Tarih: 1 Ocak 2027 · Sürüm: 1.3.0 (hazırlanıyor) · Ortam: Windows 11, Python 3.14, Node 22
 
-Panel önde değilken iş biterse, yarıda kalırsa veya kullanıcıyı beklemeye başlarsa masaüstü bildirimi çıkar. Ajanlar çalışırken bilgisayar kendiliğinden uyumaz. İkisi de Ayarlar menüsünden kapatılır.
+Panel önde değilken iş biterse, yarıda kalırsa veya kullanıcıyı beklemeye başlarsa masaüstü bildirimi çıkar. Ajanlar çalışırken bilgisayar kendiliğinden uyumaz. İkisi de Ayarlar sayfasından kapatılır.
 
 ## Otomatik testler
 
@@ -15,7 +15,7 @@ Panel önde değilken iş biterse, yarıda kalırsa veya kullanıcıyı beklemey
 |---|---|---|
 | Uyanık tutma isteği | Windows'un kendi kaydında çalışırken istek göründü, sonra kalktı. | Geçti |
 | Windows bildirim simgesi | Eklendi, yenisi gelince eskisi kalktı, kapanışta silindi. | Geçti |
-| Ayarları açıp kapatma | Menüde doğru durum göründü. | Geçti |
+| Ayarları açıp kapatma | Ayarlarda doğru durum göründü. | Geçti |
 
 ## Denenmeyenler ve sınırlar
 
@@ -27,5 +27,5 @@ Panel önde değilken iş biterse, yarıda kalırsa veya kullanıcıyı beklemey
 
 ## Kendin kontrol et
 
-1. Ayarlar menüsünden Bildirimler'i kapatıp aç, deneme bildirimi çıkar.
+1. Ayarlar sayfasından Bildirimler'i kapatıp aç, deneme bildirimi çıkar.
 2. Bir iş başlat, başka pencereye geç, iş bitince bildirimi bekle.

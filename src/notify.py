@@ -60,7 +60,8 @@ def tick() -> None:
     due = [x for x in due if x['at'] > eye['at']]  # Olaydan sonra panel öne geldiyse kullanıcı görmüştür
     if not due or not config.load()['notify']:
         return
-    found = [(k, x['project']) for x in due for k in [sort(x)] if k]
+    quiet = config.load()['quiet']
+    found = [(k, x['project']) for x in due for k in [sort(x)] if k and (k if k in ('bitti', 'durdu') else 'bekliyor') not in quiet]
     if not found:
         return
     names = list(dict.fromkeys(p for _, p in found))

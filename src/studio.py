@@ -119,7 +119,7 @@ def snapshot(since: int) -> dict:
         later=later.view(),
         phone=phone.view(),
         quota=quota,
-        notify=cfg['notify'],
+        notify=dict(on=cfg['notify'], quiet=cfg['quiet']),
         awake=dict(on=cfg['awake'], now=awake.now['on']),
         quotaBusy=rounds.refreshing.locked(),
         off=rounds.off(),
@@ -413,6 +413,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(json.dumps({'id': config.set_parallel(x['parallel'])}).encode('utf8'))
                 if self.path == '/settings' and 'auto_ideas' in x:
                     return self.send(json.dumps({'id': config.switch('auto_ideas', x['auto_ideas'])}).encode('utf8'))
+                if self.path == '/settings' and 'hush' in x:
+                    return self.send(json.dumps({'id': config.hush(str(x['hush']), x['on'] is True)}).encode('utf8'))
                 if self.path == '/settings' and ('notify' in x or 'awake' in x):
                     import notify
                     name = 'notify' if 'notify' in x else 'awake'
