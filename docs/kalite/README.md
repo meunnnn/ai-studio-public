@@ -24,6 +24,7 @@
 | Ayarlar sayfası ve Kararın izi verisi (1.3.0) | [QA](18-ayarlar-ve-karar-izi-qa.md) | [İnceleme](18-ayarlar-ve-karar-izi-kod-inceleme.md) |
 | Kaldığım yer ve Kararın izi ekranı (1.3.0) | [QA](19-kaldigim-yer-ve-karar-izi-qa.md) | [İnceleme](19-kaldigim-yer-ve-karar-izi-kod-inceleme.md) |
 | Gerçek iş denemesi (1.3.0) | [QA](20-gercek-is-denemesi-qa.md) | [İnceleme](20-gercek-is-denemesi-kod-inceleme.md) |
+| Tasarım sadeleştirme | [QA](21-tasarim-sadelestirme-qa.md) | [İnceleme](21-tasarim-sadelestirme-kod-inceleme.md) |
 
 ## İncelemede bulunup değiştirilmeyen
 

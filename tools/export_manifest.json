@@ -1,7 +1,7 @@
 {
   "package": "ai-studio-public",
   "edition": "V1.0-public",
-  "file_count": 96,
+  "file_count": 98,
   "files": {
     ".gitattributes": {
       "sha256": "73dc3ca1c78ddaaca010a1436ffcf90d07a8c770eae44ffee3f49c7e4cba55bf",
@@ -207,9 +207,17 @@
       "sha256": "9e3571a55a95193de0d082b310abc4056b753e16ed4d3e6c8e4cbfea8062d8df",
       "bytes": 1142
     },
+    "docs/kalite/21-tasarim-sadelestirme-kod-inceleme.md": {
+      "sha256": "d4e50dc5ee922a357b646a82160442e0d3875deb43a0d31fb0729f8e06cd655b",
+      "bytes": 1070
+    },
+    "docs/kalite/21-tasarim-sadelestirme-qa.md": {
+      "sha256": "da8a94b43a9248bd6e9816fe0c5af592ca74633a5cfab6428044c705fe1677d2",
+      "bytes": 1179
+    },
     "docs/kalite/README.md": {
-      "sha256": "8bb33fd436b28b469984043d4ff66d4275d95c531a7fabbb599a0ff28bca948e",
-      "bytes": 2775
+      "sha256": "97d80953bd3dc7ca52ea170238a69109afb2906ab9ccbd2351c00587f88db678",
+      "bytes": 2895
     },
     "src/autopilot.py": {
       "sha256": "fa6234ab467525a7c83222a1cc1a38787946de23919fcf48c860a16825d90365",
@@ -368,20 +376,20 @@
       "bytes": 7896
     },
     "tools/export_public.py": {
-      "sha256": "c431b51192c9a79c715933dc796ce485920cd2d267d3b9fd9c9868b86a2fb1ab",
-      "bytes": 11594
+      "sha256": "55077b777aa5eaac5b3a7baeee621c753a4c25055df5a13ebb2e83fcee31c1b3",
+      "bytes": 11702
     },
     "tools/requirements-app.txt": {
       "sha256": "c1b06eba52cdf89d51e369476f4441e72b66febb8b3a930e4160da13870a11e0",
       "bytes": 131
     },
     "web/app.css": {
-      "sha256": "c821a1a2302f0397a0c5f8115d8cd2b70a731b6807418b0d68acebbcb109100a",
-      "bytes": 36885
+      "sha256": "7647128155fa0123fc47fe9e7b7475cbc823fdb37b38b4ef5b4e8e9217d54264",
+      "bytes": 38845
     },
     "web/app.js": {
-      "sha256": "c1efdf3772ad48457525f6229fd698636c7bc9fc205d4afdd428a186c4ddf42c",
-      "bytes": 187609
+      "sha256": "c7e13082149587dfd776c562492e101e6038f848eccc72f7ce5fa447ec26c38c",
+      "bytes": 189631
     },
     "web/panel.html": {
       "sha256": "c974b5c39332484cd85d4960a653dff1532f54cb8d7700f16617a9388f0e5abc",

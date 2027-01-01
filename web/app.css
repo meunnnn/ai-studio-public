@@ -64,7 +64,7 @@ body:not(.test) #menubar{display:none}
 #railTop{display:flex;align-items:center;justify-content:space-between;padding-left:12px;margin-bottom:-10px}#railTop b{font-size:14px;color:var(--mut)}
 /* sol menü */
 #topbar{display:none}
-#rail{width:248px;flex:none;height:100%;padding:16px 14px;display:flex;flex-direction:column;gap:18px;background:var(--p1)}
+#rail{width:248px;flex:none;height:100%;padding:16px 14px;display:flex;flex-direction:column;gap:14px;background:var(--p1)}
 #projectButton{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;font-size:17px;font-weight:600;width:100%}
 #runButton{position:absolute;right:0;top:0;height:44px}#runButton.on{color:var(--good)}#runButton.bad{color:var(--bad)}#runButton.wait{animation:fade 1.4s infinite}@keyframes fade{50%{opacity:.35}}
 .hold:has(#runButton:not([hidden])) #projectButton{width:calc(100% - 48px)}
@@ -95,13 +95,15 @@ input[type=search],input[type=text],input[type=password],select{min-height:40px;
 .pop.free{position:fixed;z-index:40;min-width:200px}
 .talk[aria-current]{background:var(--p2);color:var(--ink)}
 #crew{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:2px}
-.agent{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 12px;border-radius:10px;font-size:14px;text-align:left}
+.agent{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 12px;border-radius:10px;font-size:14px;text-align:left}
 .agent:hover,.agent[aria-expanded=true]{background:var(--p2)}
 .agent span:last-child{margin-left:auto;color:var(--mut);white-space:nowrap;font-size:13px}
 .agent.busy span:last-child{color:var(--c)}
-#pause,#settings,#connect,#team{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 10px;margin-top:4px;background:var(--p2);border:1px solid var(--line);border-radius:8px;font-size:14px;text-align:left}
+#pause,#settings,#connect,#team{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border-radius:8px;font-size:14px;color:var(--mut);text-align:left}
+#agentList{padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+#pause.on{color:var(--Claude)}
 /* testte denenen görünüm */
-#settings:hover,#settings[aria-expanded=true],#connect:hover,#connect[aria-current],#team:hover,#team[aria-current],#pause:hover{background:var(--p3)}
+#settings:hover,#settings[aria-expanded=true],#connect:hover,#connect[aria-current],#team:hover,#team[aria-current],#pause:hover{background:var(--p2);color:var(--ink)}
 #link{font-size:13px;color:var(--mut);padding:2px 12px}
 .card{position:fixed;z-index:30;width:300px;max-width:calc(100vw - 24px);padding:16px;border-radius:14px;background:var(--p2);border:1px solid var(--p3);box-shadow:0 12px 32px #0008;display:flex;flex-direction:column;gap:14px;font-size:14px}
 .card h3{font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
@@ -133,6 +135,9 @@ input[type=search],input[type=text],input[type=password],select{min-height:40px;
 /* ana alan */
 #main{flex:1;height:100%;display:flex;flex-direction:column}
 #banner{padding:10px 20px;background:#3a2b22;display:flex;flex-direction:column;gap:6px;font-size:15px}
+/* Sol menü görünürken sıranın durduğu orada yazar, bant yalnızca menü yokken çıkar */
+#banner .paused{display:none}#banner:not(:has(div:not(.paused))){display:none}
+.norail #banner:has(.paused),.remote #banner:has(.paused){display:flex}.norail #banner .paused,.remote #banner .paused{display:flex}
 #banner div{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:center}
 .view{flex:1;min-height:0;display:flex;flex-direction:column}
 .page{--end:40px;overflow:auto;padding:28px 32px var(--end);gap:24px}
@@ -153,8 +158,7 @@ input[type=search],input[type=text],input[type=password],select{min-height:40px;
 #talkTitle{font-size:22px;font-weight:600;line-height:1.3;outline:0;overflow-wrap:anywhere}
 #log,#now{display:flex;flex-direction:column;gap:26px}
 #log:empty,#now:empty{display:none}
-.empty #scroll .column{justify-content:flex-end}
-.empty #scroll{flex:0 1 46%}.empty #scroll .column{min-height:100%}
+.empty.view{justify-content:center;padding-bottom:6vh}.empty #scroll{flex:none}.empty #scroll .column{min-height:0}.empty #composer{display:flex;flex-direction:column;min-height:0}.empty #composer>*{flex:none}.empty #composer>#brief{flex:0 1 auto;padding-top:14px}
 #brief{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;min-height:0;overflow:auto}
 .left{flex:1 1 100%;gap:18px;padding:16px 18px}.left ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}.left li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.left li>.grow{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.left .linklike{text-align:left;font-weight:500}
 .trail{list-style:none;margin:18px 0;padding:0 0 0 18px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:20px}dialog.small .trail p{margin:0}.trail+.rowed{margin-top:4px}dialog h2[tabindex]{outline:0}
@@ -162,7 +166,7 @@ input[type=search],input[type=text],input[type=password],select{min-height:40px;
 .trail li{display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}.trail .step-in{padding:12px 14px;border-radius:10px;background:var(--p2);display:flex;flex-direction:column;gap:6px}
 .why{flex-wrap:wrap;gap:4px 8px}.why button{text-align:left}
 #brief:empty{display:none}#brief b{font-weight:600;color:var(--ink)}#brief .pill{color:var(--mut)}
-@media(max-width:760px){.empty #scroll{flex:1}}
+@media(max-width:760px){.empty.view{padding-bottom:0}.empty #scroll{flex:1}.empty #scroll .column{min-height:100%;justify-content:flex-end}}
 .empty #talkTitle{font-size:30px}
 .mine{align-self:flex-end;max-width:min(560px,92%);display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .bubble{padding:12px 16px;border-radius:16px 16px 4px 16px;background:var(--p2);white-space:pre-wrap;overflow-wrap:anywhere}
@@ -184,6 +188,13 @@ input[type=search],input[type=text],input[type=password],select{min-height:40px;
 .steps{display:flex;flex-wrap:wrap;gap:6px}
 .step{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 12px;border-radius:16px;background:var(--p2);font-size:14px;color:var(--mut)}
 .step:hover,.step[aria-expanded=true]{background:var(--p3);color:var(--ink)}
+/* ekip akışı: çizgi, işi yapan ajanın renginden başlar */
+.flow{list-style:none;margin:0 -8px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px 0}
+.flow li{position:relative}.flow li:not(:last-child)::before{content:"";position:absolute;left:26px;right:-6px;top:14px;height:2px;border-radius:1px;background:var(--c);opacity:.45}
+.flow button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:10px 8px 8px;border-radius:10px;text-align:left}
+.flow button:hover,.flow button[aria-expanded=true]{background:var(--p2)}
+.flow .dot{margin-bottom:8px}.flow b{font-size:14px;font-weight:500;color:var(--mut);line-height:1.35}.flow small{font-size:12.5px;color:var(--mut);line-height:1.35}
+.flow .now b,.flow button[aria-expanded=true] b{color:var(--ink)}.flow .now small{color:var(--c)}.flow .halt small{color:var(--bad)}.flow .halt .dot{background:var(--bad)}
 details>summary{cursor:pointer;color:var(--mut);font-size:14px}
 details .raw{margin-top:8px}
 .raw{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 Consolas,ui-monospace,monospace;background:var(--bg);border-radius:10px;padding:12px 14px;max-height:320px;overflow:auto;margin:0}
@@ -230,6 +241,8 @@ th,td{text-align:left;padding:7px 14px 7px 0;border-bottom:1px solid var(--line)
 #hint.bad{color:var(--bad)}
 /* işler */
 .board{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px;align-items:start}
+.board.solo{max-width:860px}.board.solo .task{flex-flow:row wrap;align-items:center;gap:6px 18px;padding:12px 16px}.board.solo .task>.open{flex:1 1 240px}.board.solo .task>.next{order:9;flex:1 0 100%}.board.solo .task .when{margin:0}
+.calm{margin-bottom:22px}
 .lane{display:flex;flex-direction:column;gap:12px}
 .lane h2{font-size:15px;font-weight:600;color:var(--mut)}
 .task{padding:16px;border-radius:12px;background:var(--p1);display:flex;flex-direction:column;gap:12px}
@@ -348,11 +361,12 @@ dialog iframe{display:block;width:100%;height:calc(100% - 56px);border:0;backgro
 #topbar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--p1);flex:none}
 #topTitle{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #topDots{display:flex;gap:7px;padding-right:8px}
+#shell #banner:has(.paused){display:flex;padding:4px 16px}#shell #banner .paused{display:flex}
 #rail{position:fixed;inset:0 auto 0 0;z-index:10;width:min(300px,86vw);transform:translateX(-102%);visibility:hidden}
 #rail.open{transform:none;visibility:visible}
 #main{height:auto;min-height:0}
 .column{padding-inline:16px}.page{--end:32px;padding:20px 16px var(--end)}
-.icon,.tab,.talk,.agent,.pill,.btn,.quiet{min-height:44px}.icon{width:44px}
+.icon,.tab,.talk,.agent,.pill,.btn,.quiet,#pause,#settings,#connect,#team{min-height:44px}.icon{width:44px}
 .chip .icon{min-height:0;width:34px;height:34px}
 .rec>summary{grid-template-columns:auto 1fr}.rec>summary span:last-child{grid-column:1/-1}
 #people{order:-1;flex:1 0 100%}
@@ -366,10 +380,10 @@ dialog iframe{display:block;width:100%;height:calc(100% - 56px);border:0;backgro
 .setup-wrap section>.rowed>h2{flex:1 1 260px}
 .pcard .rowed>.grow{flex:1 1 auto;min-width:min-content}
 /* canlı adımlar ve bekleyen mesajlar */
-.trail{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
-.trail>div{display:flex;gap:8px;align-items:baseline;min-width:0}
-.trail code{font:12.5px/1.5 Consolas,ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.trail small{color:var(--mut);flex:none}.trail .bad small{color:var(--bad)}
+.did{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.did>div{display:flex;gap:8px;align-items:baseline;min-width:0}
+.did code{font:12.5px/1.5 Consolas,ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.did small{color:var(--mut);flex:none}.did .bad small{color:var(--bad)}
 #later:empty{display:none}
 #later{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
 .waitrow{display:flex;align-items:center;gap:10px;min-height:40px;padding:2px 6px 2px 14px;border-radius:12px;background:var(--p1);font-size:14px}
