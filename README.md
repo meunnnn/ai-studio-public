@@ -2,7 +2,7 @@
 
 **Claude**, **Codex (GPT)** ve **Gemini** modellerini kendi bilgisayarında, aynı proje ve ortak ekip hafızası üzerinde birlikte çalıştıran yerel panel.
 
-- **Üyelik yok, sunucu yok:** Panel yalnızca kendi bilgisayarında (`127.0.0.1`) çalışır; telefondan erişimi sen açarsan ev ağından da ulaşılır. İnternete üç durumda çıkılır: senin bağladığın yapay zekâ sağlayıcısına istek gönderirken, yeni sürüm var mı diye GitHub'a bakarken ve sen istersen ek paket indirirken. Sürüm denetiminde sana ait hiçbir bilgi gönderilmez; **Ayarlar** menüsünden kapatabilirsin.
+- **Üyelik yok, sunucu yok:** Panel yalnızca kendi bilgisayarında (`127.0.0.1`) çalışır; telefondan erişimi sen açarsan ev ağından da ulaşılır. İnternete üç durumda çıkılır: senin bağladığın yapay zekâ sağlayıcısına istek gönderirken, yeni sürüm var mı diye GitHub'a bakarken ve sen istersen ek paket indirirken. Sürüm denetiminde sana ait hiçbir bilgi gönderilmez; **Ayarlar** sayfasından kapatabilirsin.
 - **Kendi LLM'ini bağla:** Var olan CLI aboneliğini (`claude`, `codex`, `agy`) veya kendi API anahtarını kullan. Tek modelle de üç modelle de çalışır.
 - **Onaysız dosya değişmez:** Ajanlar kod klasörünün kopyasında çalışır. Farkı görüp onaylamadan gerçek dosyaların değişmez. İstersen paketin yalnızca bazı dosyalarını onaylarsın.
 - **Kontrollü değişiklik:** JavaScript ve TypeScript projelerinde tür denetimi, kod kuralları ve testler kendiliğinden çalışır; yalnızca değişikliğin getirdiği yeni hatalar gösterilir ve ajana bir kez düzelttirilir. Kod kuralları ve testler Codex CLI'nin korumalı alanında açılır, bu yüzden Codex kurulu değilse yalnızca tür denetimi yapılır.
@@ -14,6 +14,9 @@
 - **Sesle yazma:** Mikrofon düğmesi sesini bu bilgisayarda yazıya çevirir. İlk kullanımda sorar ve yaklaşık 600 MB'lık modeli bir kez indirir. Mac'te önce Terminal'de `brew install whisper-cpp` gerekir.
 - **Konuşma sürer:** Ajan aynı konuşmada önceki mesajları hatırlar. Çalışırken araya girebilir veya mesajını iş bitince gitmek üzere sıraya koyabilirsin. Okuduğu dosyalar, çalıştırdığı komutlar ve harcadığı token görünür.
 - **Çalıştır, önizle, terminal:** Projenin sunucusunu ve uygulamasını tek düğmeyle aç, web uygulamasını panelin içinde önizle, projenin klasöründe komut çalıştır.
+- **Kararın izi:** Bir karardan itirazına, uygulandığı değişikliğe ve test sonucuna git. Bağ ancak değişikliği yapan ajan bildirdiyse ve dosya gerçekten değiştiyse kurulur.
+- **Kaldığın yer:** Döndüğünde seni bekleyen, süren ve sen yokken biten işler tek kartta durur. Panel önde değilken masaüstü bildirimi gelir, iş sürerken bilgisayar uyumaz.
+- **Proje kartı:** Projeyi editöründe aç, sık kullandığın komutları tek tıkla çalıştır.
 - **Ajan yetkisi:** Her proje için yalnızca okuma, düzenleme veya komut çalıştırma izni ver. Komutlar Codex'in korumalı alanında çalışır.
 - **Telefondan erişim:** Aynı ev ağındaki telefonundan konuşmaları izle ve mesaj yaz. Baştan kapalıdır, ayrıntısı [güvenlik sayfasında](docs/SECURITY.md).
 - **Ortak ekip defteri:** Bir modelin aldığı karar (`KARAR:`), bulduğu hata (`BULGU:`) veya itirazı (`İTİRAZ:`) diğer modellerin sonraki istemlerine eklenir.

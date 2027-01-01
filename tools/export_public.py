@@ -59,6 +59,8 @@ ALLOWLIST = {
     'docs/kalite/18-ayarlar-ve-karar-izi-qa.md',
     'docs/kalite/19-kaldigim-yer-ve-karar-izi-kod-inceleme.md',
     'docs/kalite/19-kaldigim-yer-ve-karar-izi-qa.md',
+    'docs/kalite/20-gercek-is-denemesi-kod-inceleme.md',
+    'docs/kalite/20-gercek-is-denemesi-qa.md',
     'docs/kalite/README.md',
     'src/autopilot.py',
     'src/runner.py',

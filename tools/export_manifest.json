@@ -1,7 +1,7 @@
 {
   "package": "ai-studio-public",
   "edition": "V1.0-public",
-  "file_count": 94,
+  "file_count": 96,
   "files": {
     ".gitattributes": {
       "sha256": "73dc3ca1c78ddaaca010a1436ffcf90d07a8c770eae44ffee3f49c7e4cba55bf",
@@ -32,8 +32,8 @@
       "bytes": 5744
     },
     "README.md": {
-      "sha256": "93d7b4c14cf72630d3175e418ca9ba88f3fca0ae9a5c6771a7fab51dd5aed874",
-      "bytes": 13987
+      "sha256": "f704918a42502ff9862e3e54c134d6f3b8f8f544fcd130b992961460ba782f78",
+      "bytes": 14465
     },
     "docs/CONTRIBUTING.md": {
       "sha256": "55bfb59545b475ef2e8f5c9001c46d820b78fb00e9be1b2e5c3540f8e82dda42",
@@ -44,8 +44,8 @@
       "bytes": 5387
     },
     "docs/SURUMLER.md": {
-      "sha256": "6a26d0f5d7ef9b699de32ec555b584c9ce3ffba3ff84b140ffdcb76a1431f381",
-      "bytes": 3653
+      "sha256": "4e81cc72483e582f3c031bfda879ad5ce9db82e5ab6ffcd2309b638d71265926",
+      "bytes": 4626
     },
     "docs/kalite/01-internet-kod-inceleme.md": {
       "sha256": "e827be216b455a4b64a49d256bbb421b2fc6512564fcafd792d31d2e2eeb0c02",
@@ -199,9 +199,17 @@
       "sha256": "6a277bb393951b857f29e41ccbe3078043c1dcde853d3a7b781427598eaebe04",
       "bytes": 1616
     },
+    "docs/kalite/20-gercek-is-denemesi-kod-inceleme.md": {
+      "sha256": "b4f0fa78297a6df5c52977b9bf3516d687f2926e4235ac010a6222c10aae6b27",
+      "bytes": 1137
+    },
+    "docs/kalite/20-gercek-is-denemesi-qa.md": {
+      "sha256": "9e3571a55a95193de0d082b310abc4056b753e16ed4d3e6c8e4cbfea8062d8df",
+      "bytes": 1142
+    },
     "docs/kalite/README.md": {
-      "sha256": "52ba492fe7a82a07a376a0385eaf7ebedbb268b15b2330320f53bfa45fbd882f",
-      "bytes": 2653
+      "sha256": "8bb33fd436b28b469984043d4ff66d4275d95c531a7fabbb599a0ff28bca948e",
+      "bytes": 2775
     },
     "src/autopilot.py": {
       "sha256": "fa6234ab467525a7c83222a1cc1a38787946de23919fcf48c860a16825d90365",
@@ -284,8 +292,8 @@
       "bytes": 23002
     },
     "src/project.py": {
-      "sha256": "706a4b7ee0f2c1bd51c160dcf86ad3faf4c86b6d8c9f52d18d5391755012714d",
-      "bytes": 19007
+      "sha256": "347ea1f2cc33342dff1fbe3b2efd31387a38acb2495a9a25c6908ea30c61b71d",
+      "bytes": 19313
     },
     "src/providers.py": {
       "sha256": "6f00d870b27192a86ab45f8e4f130704a5ab543b7f78f15830393e315c7453ee",
@@ -340,7 +348,7 @@
       "bytes": 4936
     },
     "src/updates.py": {
-      "sha256": "5901a048e1bdc275d57223694c1a246e9c7271a13db4f7580e1228af3d1f0fbd",
+      "sha256": "b95fc7374c123853021adaf9c46a79544a16063b20b1d9ca2c478b968437164b",
       "bytes": 13965
     },
     "studio.py": {
@@ -352,16 +360,16 @@
       "bytes": 2970
     },
     "tests/test_runtime_and_providers.py": {
-      "sha256": "2b30c6d3689baefe4af4c2af5847f1239e00ce3ee7193f2b0f20c9bf65fcf6b8",
-      "bytes": 116711
+      "sha256": "3b6d021561f0baa8291097d5d9b65e67e4abbb387dd2b16e7c6b1488500cebf9",
+      "bytes": 118009
     },
     "tools/build_app.py": {
       "sha256": "6ed5003fb1e14a37a162882fcb4c6eac2ca815d874e84d4b96d2035e76698ec0",
       "bytes": 7896
     },
     "tools/export_public.py": {
-      "sha256": "86f5f77f3bed98919cee8724a2559052b69397f5e174a242e30eac1abf2e0378",
-      "bytes": 11490
+      "sha256": "c431b51192c9a79c715933dc796ce485920cd2d267d3b9fd9c9868b86a2fb1ab",
+      "bytes": 11594
     },
     "tools/requirements-app.txt": {
       "sha256": "c1b06eba52cdf89d51e369476f4441e72b66febb8b3a930e4160da13870a11e0",
@@ -372,8 +380,8 @@
       "bytes": 36885
     },
     "web/app.js": {
-      "sha256": "51833a99f05bdc871518aa1635fd09941a91a6cbf576360a42ef89cb3612a244",
-      "bytes": 187087
+      "sha256": "c1efdf3772ad48457525f6229fd698636c7bc9fc205d4afdd428a186c4ddf42c",
+      "bytes": 187609
     },
     "web/panel.html": {
       "sha256": "c974b5c39332484cd85d4960a653dff1532f54cb8d7700f16617a9388f0e5abc",

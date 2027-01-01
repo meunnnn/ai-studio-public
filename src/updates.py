@@ -7,7 +7,7 @@ import hashlib, json, os, platform, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 import config, platform_runtime
 
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 RELEASES = 'https://api.github.com/repositories/1518322202/releases?per_page=50'
 DOWNLOAD_HOST = 'https://github.com/'
 NUMBER = re.compile(r'v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})')

@@ -323,6 +323,9 @@ def propose(j: dict, who: str, base: Path, slot: str = 'ekip', checks=(), warn: 
     write(packs() / key / 'paket.json', json.dumps(dict(files=files), ensure_ascii=False).encode('utf8'))
     with lock:
         before = earlier(j, slot)
+        state_of = lambda l: {f['path']: f['after'] for f in l}
+        if not instead and before and before.get('pack') and state_of(contents(before)['files']) == state_of(files):
+            note = before['body']  # Sonraki mesaj dosyaları değiştirmediyse değişikliği anlatan ilk açıklama kalır
         for e in (([instead] if instead['proposal'] else []) if instead else undecided(rows(), j['thread'])):
             if instead or (e['job'] == j['job'] and e.get('slot') == slot) or (before and e['proposal'] == before['proposal']):
                 record('Studio', 'Geliştirme', 'Yenilendi · ' + e['title'], project=j['project'], job=e['job'], ref=e['proposal'], decision='Yenilendi', next=key)

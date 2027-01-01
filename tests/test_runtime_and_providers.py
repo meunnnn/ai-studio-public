@@ -1199,6 +1199,27 @@ class HardeningTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 jobs.steer(dict(job=long['job'], text='Geç kaldı'))
 
+    def test_answer_without_edits_keeps_what_the_change_says(self):
+        import config, jobs, studio
+        self.code_project(**{'a.js': 'let a = 1\n'})
+        config.update_provider('Claude', mode='cli', cli_path=self.fake_cli('claude'), enabled=True)
+        said = iter(['Sayıyı ikiye çıkardım.', 'Zaten öyle, hiçbir dosyayı değiştirmedim.', 'Üçe çıkardım.'])
+
+        def request(j, n, prompt, level, spot):
+            text = next(said)
+            if 'çıkardım' in text:
+                (Path(j['room']) / 'a.js').write_text('let a = ' + ('3' if 'Üçe' in text else '2') + '\n', 'utf8')
+            return text, 'oturum'
+
+        with mock.patch.object(jobs, 'request', request), mock.patch.object(jobs, 'ensure'):
+            first = ''
+            for text in ('Bir', 'İki', 'Üç'):
+                key = jobs.submit(dict(project=self.P, mode='Görev', people=['Claude'], text=text, code=True, **({'thread': first} if first else {})))
+                first = first or key
+                jobs.drive(next(j for j in jobs.active() if j['job'] == key))
+        notes = [e['body'] for e in studio.rows() if e.get('pack') and e['project'] == self.P]
+        self.assertEqual(notes, ['Sayıyı ikiye çıkardım.', 'Sayıyı ikiye çıkardım.', 'Üçe çıkardım.'])
+
     def test_pending_change_can_go_back_to_an_earlier_version(self):
         import config, drift, jobs, project, review, studio
         code = self.code_project(**{'a.js': 'let a = 1\n'})

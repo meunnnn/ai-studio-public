@@ -575,7 +575,7 @@ function whereLeft(){
  for(const [t,list] of [...talks].sort((a,b)=>at(b[1])-at(a[1]))){
   const j=list.at(-1),shift=handed(list,from),item={id:list.flatMap(x=>[x.id,...x.props.map(p=>p.proposal)]).join(),name:nameOf(t),open:()=>openThread(t)},say=(...l)=>l.filter(Boolean).join(' · ');
   // Kullanıcının kendi karara bağladığı iş haber değildir
-  const done=list.filter(x=>x.end?.phase==='Bitti'&&new Date(x.end.at)>from&&!x.props.some(p=>RESULT[decisions.get(p.proposal)])),before=done.filter(x=>x!==j).length;
+  const done=list.filter(x=>x.end?.phase==='Bitti'&&new Date(x.end.at)>from&&!x.props.some(p=>{let id=p.proposal;while(renewed.has(id))id=renewed.get(id);return RESULT[decisions.get(id)]})),before=done.filter(x=>x!==j).length;
   if(!isTask(t)){if(done.length)news.push({...item,text:say(done.length>1?done.length+' yanıt geldi':'Yanıt geldi',shift)});continue}
   const [lane,next,acts]=stage(t),text=say(next,shift),mine=lane==='you'||!j.end;
   if(lane==='you')you.push({...item,text,acts});else if(!j.end)run.push({...item,text:text||'Sürüyor',acts});
@@ -913,12 +913,15 @@ function entryCard(x){
  const items=book().items,against=items.filter(y=>y.type==='itiraz'&&y.on===x.no&&y.state==='açık'),mineToo=x.who==='Kullanıcı'||x.state==='onaylandı',p=x.type==='bulgu'&&x.draft&&packOf(x);
  if(S.edit===x.no&&x.type==='karar')return h('form',{class:'entry rowed',onsubmit:async e=>{e.preventDefault();const f=e.currentTarget.querySelector('input'),t=f.value.trim();if(!t)return;if(t===x.text||await mark('değiştir',x.no,{text:t})){S.edit=0;draw()}},onkeydown:e=>{if(e.key==='Escape'){S.edit=0;draw()}}},h('input',{type:'text',id:'editRule','data-no':x.no,maxlength:400,value:x.text,'aria-label':'#'+x.no+' kararının yeni hali',class:'grow'}),h('button',{type:'submit',class:'btn main',text:'Kaydet'}),button('Vazgeç',()=>{S.edit=0;draw()},'btn'));
  return h('article',{class:'entry'},h('p',{},h('span',{class:'mut',text:'#'+x.no+' '}),x.text),
-  h('div',{class:'mut small',text:[x.type==='karar'&&x.who==='Kullanıcı'?(x.via?x.via+' senin mesajından aktardı':''):x.who+(x.roles.length?' · '+x.roles.join(' ve '):''),x.state==='onaylandı'&&'sen onayladın',stamp(x.at),x.trail&&TRAIL[x.trail.state].toLocaleLowerCase('tr'),x.state==='düzeltildi'?x.by+' düzelttiğini söylüyor, onayınla kapanır':'',x.draft&&x.state!=='düzeltildi'&&'onay bekleyen değişiklikte',knows(x)].filter(Boolean).join(' · ')}),
+  h('div',{class:'mut small',text:[x.type==='karar'&&x.who==='Kullanıcı'?(x.via?x.via+' senin mesajından aktardı':''):x.who+(x.roles.length?' · '+x.roles.join(' ve '):''),x.state==='onaylandı'&&'sen onayladın',stamp(x.at),x.trail&&trailWord(x).toLocaleLowerCase('tr'),x.state==='düzeltildi'?x.by+' düzelttiğini söylüyor, onayınla kapanır':'',x.draft&&x.state!=='düzeltildi'&&'onay bekleyen değişiklikte',knows(x)].filter(Boolean).join(' · ')}),
   against.map(y=>h('div',{class:'against'},h('p',{},h('b',{text:y.who+' itiraz etti: '}),y.text),h('div',{class:'rowed'},button(x.type==='karar'?'Karar kalsın':'Bulgu kalsın',()=>mark('kalsın',y.no),'btn'),button(x.type==='karar'?'Kararı kaldır':'Bulguyu kapat',()=>mark(x.type==='karar'?'kaldır':'kapat',x.no),'btn')))),
   h('div',{class:'acts'},x.type==='karar'?[button('Değiştir',()=>{S.edit=x.no;draw();$('editRule')?.focus()}),!against.length&&button('Kaldır',()=>undoable('kaldır',x,'kaldırıldı.'))]:[p?button('Değişikliği incele',()=>openProp(p)):x.state==='açık'&&button('Düzelttir',()=>fixIt(x)),!against.length&&button('Kapat',()=>undoable('kapat',x,'kapandı.'))],
    x.type==='karar'&&button('İzi gör',()=>trailDialog(x.no)),x.thread&&ofThread(x.thread).length>0&&button('Konuşmayı aç',()=>openThread(x.thread))))}
 /* Kararın izi: karar, itirazlar, değişiklik ve kontrol. Yalnızca kayıtlı bağlar gösterilir, yoksa yok denir */
 const TRAIL={uygulandı:'Uygulandı',kısmen:'Bir bölümü uygulandı',bekliyor:'Değişiklik onay bekliyor',reddedildi:'Değişiklik reddedildi','geri alındı':'Değişiklik geri alındı'};
+/* Ekip o değişiklikte açık bulgu bıraktıysa karar tam uygulanmış gibi görünmez */
+const bugsOf=c=>book().items.filter(x=>x.type==='bulgu'&&alive(x)&&x.job===c.job);
+const trailWord=x=>TRAIL[x.trail.state]+(['uygulandı','kısmen'].includes(x.trail.state)&&x.trail.changes.some(c=>c.state==='onaylandı'&&bugsOf(c).length)?', bu işte açık bulgu var':'');
 function trailDialog(no){
  const items=book().items,x=items.find(y=>y.no===no);if(!x)return;
  const step=(name,...c)=>h('li',{},h('b',{text:name}),...c.flat()),small=t=>h('p',{class:'mut small',text:t}),leave=fn=>()=>{d.close();fn()};
@@ -926,17 +929,18 @@ function trailDialog(no){
  const newer=items.find(y=>y.replaces===no),talk_=x.source&&jobs.has(x.source)?jobs.get(x.source).thread:x.thread;
  const against=items.filter(y=>y.type==='itiraz'&&y.on===no).reverse();
  const change=c=>{const p=data.events.find(e=>e.proposal===c.proposal);return h('div',{class:'step-in'},
-  h('p',{text:c.files.join(', ')}),small(c.who.join(' ve ')+' bu kararı uyguladığını bildirdi: '+c.how),
+  h('p',{text:c.files.join(', ')}),small(c.who.join(' ve ')+' bu kararı uyguladığını bildirdi: '+c.how.replace(/^[\w./\\, -]*\.\w+ · /,'')),
   (c.missing.length>0||c.need.length>c.files.length)&&small('Bu pakette olmayan: '+[...c.need.filter(f=>!c.files.includes(f)),...c.missing].join(', ')),
   small({onaylandı:'Onayladın',reddedildi:'Reddettin','geri alındı':'Geri aldın',bekliyor:'Onayını bekliyor'}[c.state]+(c.state==='bekliyor'?'':' · '+stamp(c.at))),
   small('Kontrol: '+(c.checks.length?checksOf(c):'bu değişiklikte çalıştırılmadı')),
+  bugsOf(c).map(b=>small('Açık bulgu #'+b.no+', '+b.who+': '+b.text)),
   p&&h('div',{},button('Değişikliği aç',leave(()=>openProp(p)),'btn')))};
  const d=dialog('small','Kararın izi',h('h2',{text:'Kararın izi',tabindex:-1,autofocus:true}),h('ol',{class:'trail'},
   step('Karar #'+no,h('p',{text:x.text}),small([x.who==='Kullanıcı'?'Sen verdin'+(x.via?', '+x.via+' mesajından aktardı':''):x.who+' verdi'+(x.state==='onaylandı'?', sen onayladın':''),stamp(x.at),!alive(x)&&x.state+(x.how?': '+x.how:'')].filter(Boolean).join(' · ')),
    older.map(y=>small('Önceki hali, #'+y.no+': '+y.text)),
    h('div',{class:'rowed'},talk_&&ofThread(talk_).length>0&&button('Konuşmayı aç',leave(()=>openThread(talk_)),'btn'),newer&&button('Yerine gelen: #'+newer.no,leave(()=>trailDialog(newer.no)),'btn'))),
   step('İtiraz',against.length?against.map(y=>h('div',{class:'step-in'},h('p',{text:y.who+': '+y.text}),small(y.state==='açık'?'Açık, senin kararını bekliyor':y.how||'Kapandı'))):small('İtiraz yok.')),
-  step('Değişiklik ve kontrol',x.trail?[small(TRAIL[x.trail.state]),...x.trail.changes.slice().reverse().map(change)]:small('Bağ yok. Bu kararı uyguladığını bildiren bir değişiklik kaydedilmemiş.'))),
+  step('Değişiklik ve kontrol',x.trail?[small(trailWord(x)),...x.trail.changes.slice().reverse().map(change)]:small('Bağ yok. Bu kararı uyguladığını bildiren bir değişiklik kaydedilmemiş.'))),
   h('div',{class:'rowed'},button('Kapat',()=>d.close(),'btn')));d.querySelector('h2').focus();d.scrollTop=0}
 /* Bir değişikliğin uyguladığı kararlar */
 const rulesOf=p=>book().items.filter(x=>x.trail?.changes.some(c=>c.proposal===p.proposal));

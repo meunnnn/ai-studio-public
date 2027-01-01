@@ -4,6 +4,19 @@ Yeni sürüm çıkarmak için: `updates.py` içindeki `VERSION` değerini artır
 
 Güncelleme isteğe bağlıdır. Zorunlu olması için başlığa `zorunlu` yaz: `## 1.2.3 · zorunlu`. O zaman daha eski sürümü kullananlar devam edebilmek için güncellemek zorunda kalır ve zorunlu sürümden öncesine dönülemez.
 
+## 1.3.0
+
+- Kaldığım yer: döndüğünde seni bekleyenleri, sürenleri ve sen yokken olanları tek kartta görürsün
+- Kararın izi: bir kararın önceki haline, itirazına, uygulandığı değişikliğe ve test sonucuna tek tıkla gidersin. Kayıtlı bağ yoksa uydurulmaz
+- Sağ panel: değişiklikler, terminal ve önizleme sohbetin yanında açılır
+- Proje kartı: projeyi Cursor'da, VS Code'da veya klasörde açar, kaydettiğin komutları tek tıkla çalıştırır
+- Bildirimler: panel önde değilken iş bitince, yarıda kalınca veya seni bekleyince haber verir. Türlerini ayrı ayrı kapatabilirsin
+- İş sürerken bilgisayar kendiliğinden uyumaz. Kota veya onay beklerken uyuyabilir
+- Ayarlar tek sayfada: gönderme tuşunu ve yeni konuşmanın çalışma modunu da seçersin
+- Sol menü kapatılabilir
+- Sonraki mesaj dosyaları değiştirmediyse bekleyen değişikliğin açıklaması korunur
+- Süresi dolan kontrol artık geçmiş gibi görünmez
+
 ## 1.2.0
 
 - Güvenlik: Windows'ta ajanın korumalı alanda çalıştırdığı komut veya test artık panele bağlanamaz
