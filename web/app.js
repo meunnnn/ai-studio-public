@@ -25,7 +25,7 @@ const ICON={
  play:'M8 5l11 7-11 7z',
  x:'M7 7l10 10M17 7L7 17',
  down:'M7 10l5 5 5-5',
- menu:'M4 7h16M4 12h16M4 17h16',
+ menu:'M4 7h16M4 12h16M4 17h16',side:'M4 5h16v14H4zM9.5 5v14',
  stop:'M7 7h10v10H7z',
  pause:'M9 6v12M15 6v12',
  lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
@@ -249,7 +249,7 @@ function menu(btn,pop,fill){
 document.addEventListener('pointerdown',e=>{for(const m of menus)if(!m.pop.contains(e.target)&&!m.btn.contains(e.target))m.close();if(card&&!card.contains(e.target)&&!e.target.closest('.agent'))hideCard()});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;const m=menus.find(m=>!m.pop.hidden);if(m){m.close();m.btn.focus()}else if(voice)stopVoice(true);else if(card){const a=$('agent-'+cardFor);hideCard();a.focus()}else if($('rail').classList.contains('open')){rail(false);$('openRail').focus()}});
 const entry=(icon,label,fn,note,more={})=>h('button',{type:'button',class:'item',onclick:fn,...more},icon&&ic(icon),h('span',{},label,note&&h('small',{text:note})));
-function rail(on){$('rail').classList.toggle('open',on);$('shade').hidden=!on;$('openRail').setAttribute('aria-expanded',on);$('main').inert=$('topbar').inert=on;if(on)$('rail').querySelector('button').focus()}
+function rail(on){$('rail').classList.toggle('open',on);$('shade').hidden=!on;$('openRail').setAttribute('aria-expanded',on);$('main').inert=$('topbar').inert=on;if(on)$('projectButton').focus()}
 matchMedia('(min-width:821px)').addEventListener('change',e=>{if(e.matches)rail(false)});
 function dialog(cls,label,...kids){const d=h('dialog',{class:cls,'aria-label':label},...kids);d.addEventListener('click',e=>{if(e.target===d)d.close()});d.onclose=()=>d.remove();document.body.append(d);d.showModal();return d}
 function zoom(src,label,video){const d=dialog('',label,h('div',{class:'rowed'},h('span',{class:'grow',text:label}),button('Kapat',()=>d.close(),'btn')),video?h('video',{src,controls:true,autoplay:true}):h('img',{src,alt:label}))}
@@ -609,7 +609,7 @@ function talk(j){
  for(const p of j.props)if(p.pack&&!renewed.has(p.proposal))out.push(packCard(p));
  return out}
 const sum=p=>p.files.reduce((s,f)=>[s[0]+f.add,s[1]+f.cut],[0,0]),plus=([a,c])=>'+'+a+' −'+c;
-const CHECK={'geçti':'geçti','önceden':'yeni hata yok','hata':'yeni hata var','çalışmadı':'çalışmadı'};
+const CHECK={'geçti':'geçti','önceden':'yeni hata yok','hata':'yeni hata var','çalışmadı':'çalışmadı','bitmedi':'süresi doldu, bitmedi'};
 const checksOf=p=>(p.checks||[]).map(c=>c.name+' '+CHECK[c.state]).join(' · ');
 function packCard(p){
  return h('section',{class:'panel pack','aria-label':'Kod değişikliği'},h('div',{class:'head'},h('b',{text:p.files.length+' dosyada değişiklik'}),h('span',{class:'mut small',text:propState(p)})),
@@ -1159,8 +1159,8 @@ function proof(state,name,text,more){
  const body=[ic(state==='iyi'||state==='okundu'?'check':state==='kötü'?'alert':'dash',17),h('b',{text:name}),h('span',{class:'mut',text})];
  return more?h('details',{class:'proof '+state},h('summary',{},body),h('div',{class:'inner'},more)):h('div',{class:'proof '+state},body)}
 function evidence(e,j,n){
- const test=(e.checks||[]).find(c=>c.name==='Testler'),ran=test&&test.state!=='çalışmadı'||n.shot?.shots?.length>0||e.files.every(f=>/\.(md|txt|png|jpe?g|webp|svg)$/i.test(f.path)),rows=[],g=e.guard,items=g?.items||[],scan=g?.scan||[],last=new Map();
- for(const c of e.checks||[])rows.push(proof(c.state==='hata'?'kötü':c.state==='çalışmadı'?'yok':'iyi',c.name,c.state==='hata'?c.new.length+' yeni hata':CHECK[c.state],c.new?.length?h('ul',{class:'plainlist'},c.new.map(t=>h('li',{text:t}))):null));
+ const test=(e.checks||[]).find(c=>c.name==='Testler'),ran=test&&!['çalışmadı','bitmedi'].includes(test.state)||n.shot?.shots?.length>0||e.files.every(f=>/\.(md|txt|png|jpe?g|webp|svg)$/i.test(f.path)),rows=[],g=e.guard,items=g?.items||[],scan=g?.scan||[],last=new Map();
+ for(const c of e.checks||[])rows.push(proof(c.state==='hata'?'kötü':['çalışmadı','bitmedi'].includes(c.state)?'yok':'iyi',c.name,c.state==='hata'?c.new.length+' yeni hata':CHECK[c.state],c.new?.length?h('ul',{class:'plainlist'},c.new.map(t=>h('li',{text:t}))):null));
  if(!e.checks?.length)rows.push(proof('yok','Testler','Bu değişiklik için çalışan otomatik kontrol yok'));
  const good=items.filter(x=>['geçti','ilgisiz'].includes(x.state)).length,notes=scan.length>0&&h('ul',{class:'plainlist'},scan.map(x=>h('li',{text:x.file+':'+x.line+' · '+x.what})));
  rows.push(!g?proof('yok','Güvenlik ve gizlilik','Liste eklenmeden önce hazırlandı, denetlenmedi'):items.length?proof(good<items.length||scan.some(x=>x.block)?'kötü':g.note?'yok':'iyi','Güvenlik ve gizlilik',good+' / '+items.length+' madde geçti · '+g.by+(g.note?', '+g.note:'')+' baktı',h('ol',{class:'plainlist'},items.map(x=>h('li',{},h('b',{text:(GUARD[x.no-1]||x.no+'. madde')+': '}),x.state+(x.why?' · '+x.why:''))),notes)):proof(scan.some(x=>x.block)?'kötü':scan.length?'yok':'iyi','Güvenlik ve gizlilik',scan.length?scan.length+' not var':'Açıkta şifre yok, üyelik ve veriye dokunmuyor',notes||null));
@@ -1320,7 +1320,7 @@ function edit(cmd){
  if(cmd==='paste'){if(!f)return toast('Önce yazacağın alana tıkla.');return navigator.clipboard.readText().then(t=>{f.focus();document.execCommand('insertText',false,t)}).catch(()=>toast(KEY+'V ile yapıştırabilirsin.'))}
  if(!document.execCommand(cmd)&&(cmd==='copy'||cmd==='cut'))toast('Önce bir metin seç.')}
 function setSide(on){keep.set('side',on);document.body.classList.toggle('norail',!on)}
-document.body.classList.toggle('norail',TEST&&!keep.get('side',true));
+document.body.classList.toggle('norail',!keep.get('side',true));
 const link=(icon,label,props)=>h('a',{class:'item',...props},ic(icon),h('span',{text:label}));
 const short=(b,k)=>{b.append(h('kbd',{text:k}));return b};
 const BAR=[
@@ -1453,7 +1453,9 @@ menu($('more'),$('moreMenu'),M=>[
  entry('note','Yalnızca not bırak',()=>{M.close();send(true)},'Ekip hafızasına eklenir, ajan çağrılmaz',{disabled:locked()||!S.share||!S.project}),
  entry('lock',S.share?'Özel konuşma yap':'Ekiple paylaş',()=>{S.share=!S.share;M.close();draw()},S.share?'Mesajlar diğer konuşmalara aktarılmaz':'Mesajlar projedeki ekibe aktarılır',{disabled:locked()})
 ]);
-put('openRail',ic('menu'));put('newTalk',ic('plus'));put('more',ic('plus'));
+put('openRail',ic('menu'));put('hideRail',ic('side'));put('showRail',ic('side'));
+$('hideRail').onclick=()=>{setSide(false);$('showRail').focus()};$('showRail').onclick=()=>{setSide(true);$('hideRail').focus()};
+put('newTalk',ic('plus'));put('more',ic('plus'));
 $('openRail').onclick=()=>rail(true);$('shade').onclick=()=>{rail(false);$('openRail').focus()};$('newTalk').onclick=()=>newTalk();$('findTalk').oninput=()=>draw();
 $('pause').onclick=()=>act(data.paused?'resume':'pause');
 

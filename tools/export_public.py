@@ -47,6 +47,8 @@ ALLOWLIST = {
     'docs/kalite/12-onizleme-qa.md',
     'docs/kalite/13-telefon-kod-inceleme.md',
     'docs/kalite/13-telefon-qa.md',
+    'docs/kalite/14-menu-ve-takilan-test-kod-inceleme.md',
+    'docs/kalite/14-menu-ve-takilan-test-qa.md',
     'docs/kalite/README.md',
     'src/autopilot.py',
     'src/runner.py',

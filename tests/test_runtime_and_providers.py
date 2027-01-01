@@ -1,6 +1,6 @@
 """Çapraz platform çalışma katmanı, sağlayıcı sözleşmesi, SSE UTF-8 akışı,
 dinamik ajan kadrosu, --doctor teşhisi ve yerel HTTP güvenlik başlığı testleri."""
-import contextlib, http.client, http.server, json, os, socket, subprocess, sys, tempfile, threading, time, unittest, uuid, urllib.error, urllib.parse, urllib.request
+import contextlib, http.client, http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, unittest, uuid, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -1041,6 +1041,39 @@ class HardeningTests(unittest.TestCase):
         out = json.dumps({'testResults': [{'name': '/x/a.test.js', 'status': 'failed', 'assertionResults': [{'status': 'failed', 'fullName': 'toplar', 'failureMessages': ['Expected 2']}]}]})
         self.assertEqual(checks.jest(out)[0][1], 'a.test.js · toplar: Expected 2')
 
+    def test_a_check_that_never_ends_is_not_a_pass(self):
+        import checks, project
+        # Hatayı yazıp kapanmayan araç: jest'in "testler geçti ama süreç bitmedi" hali
+        self.code_project(**{'a.txt': 'ilk\n', 'tsconfig.json': '{}', 'package.json': '{}',
+                             'node_modules/typescript/bin/tsc': "if(require('fs').readFileSync('a.txt','utf8').startsWith('takil'))setInterval(()=>{},1000)"})
+        if not checks.node():
+            self.skipTest('node yok')
+        base = project.prepare(self.P, '2' * 10, 'claude')
+        with mock.patch.object(checks, 'shield', return_value=[]):
+            self.assertEqual(checks.check(self.P, base)[0]['state'], 'geçti')
+            (base / 'kod/a.txt').write_text('takil\n', 'utf8')
+            with mock.patch.dict(checks.WAIT, {'Tür denetimi': 2}):
+                got = checks.check(self.P, base)
+            self.assertEqual((got[0]['state'], checks.broken(got)), ('bitmedi', ''))
+            self.assertIn('süresi doldu', checks.report_of(got))
+            # Takılan ölçüm taban olarak saklanmaz; sonraki hata da "önceden vardı" sayılmaz
+            checks.known.clear()
+            shutil.rmtree(project.place(self.P) / 'olcum', ignore_errors=True)
+            with mock.patch.object(checks, 'probe', side_effect=[{'Tür denetimi': checks.STUCK}, {'Tür denetimi': []}]) as probe:
+                self.assertEqual([checks.baseline(self.P, base) for _ in range(3)], [{'Tür denetimi': checks.STUCK}, {'Tür denetimi': []}, {'Tür denetimi': []}])
+                self.assertEqual(probe.call_count, 2)
+            with mock.patch.object(checks, 'baseline', return_value={'Tür denetimi': checks.STUCK}), \
+                 mock.patch.object(checks, 'probe', return_value={'Tür denetimi': [('a', 'a bozuk')]}):
+                self.assertEqual(checks.check(self.P, base)[0]['state'], 'çalışmadı')
+
+    def test_menu_can_be_hidden_in_the_real_app(self):
+        js, page = ((ROOT / 'web' / n).read_text('utf8') for n in ('app.js', 'panel.html'))
+        self.assertIn("classList.toggle('norail',!keep.get('side',true))", js)
+        self.assertIn('id="hideRail"', page)
+        self.assertIn('id="showRail"', page)
+        self.assertIn("if(on)$('projectButton').focus()", js, 'Telefonda gizli düğmeye odaklanılmaz')
+        self.assertIn('(TEST?BAR:[])', js, 'Üst menü çubuğu yalnızca test ortamında kalır')
+
     def test_screen_paths_and_safe_taps(self):
         import project, shots
         self.assertEqual(shots.route('Yaptım.\nEKRAN: Ayarlar > Profil.\nEKRAN: açılış\nSon'), ('Yaptım.\nSon', [['Ayarlar', 'Profil'], []]))
@@ -1463,20 +1496,26 @@ class HardeningTests(unittest.TestCase):
         studio.host = f'127.0.0.1:{studio.PORT}'
         threading.Thread(target=srv.serve_forever, daemon=True).start()
 
-        def status(path, body=None):
+        def status(path, body=None, refused=False, again=3):
             req = urllib.request.Request(f'http://{studio.host}{path}', data=body, headers={'Origin': 'http://' + studio.host, 'X-Studio': '1'})
             try:
                 with urllib.request.urlopen(req, timeout=10) as r:
                     return r.status
             except urllib.error.HTTPError as err:
                 return err.code
+            except (ConnectionAbortedError, ConnectionResetError):
+                # Panel gövdeyi okumadan reddeder; Windows bazen yanıtı iletmeden bağlantıyı keser
+                if not (platform_runtime.IS_WIN and refused and body and again):
+                    raise
+                print('bağlantı kesildi, yeniden deneniyor:', path, file=sys.stderr)
+                return status(path, body, refused, again - 1)
         try:
             self.assertEqual(status('/'), 200)
             code = "import urllib.request,sys;print(urllib.request.urlopen(sys.argv[1]).status)"
             other = subprocess.run([sys.executable, '-c', code, f'http://{studio.host}/'], capture_output=True, text=True, timeout=30)
             self.assertEqual(other.stdout.strip(), '200', 'Kullanıcının kendi tarayıcısı girebilmeli: ' + other.stderr[-300:])
             with mock.patch.object(platform_runtime, 'trusted_client', return_value=False):
-                self.assertEqual([status('/'), status('/events'), status('/decision', b'{}'), status('/run', b'{}')], [403] * 4)
+                self.assertEqual([status('/'), status('/events'), status('/decision', b'{}', True), status('/run', b'{}', True)], [403] * 4)
                 self.assertEqual(status('/ping'), 200)
             if platform_runtime.IS_WIN:
                 self.assertFalse(platform_runtime.trusted_client(1, studio.PORT), 'Sahibi bulunamayan bağlantı kabul edilmez')

@@ -120,7 +120,8 @@ def run(x: dict, command: str) -> tuple[str, bool]:
         x['spot']['doing'] = ''
     code = step['code'] = 'süre doldu' if late else p.returncode
     x['ran'].append(dict(cmd=command[:300], code=code, seconds=round(time.monotonic() - began, 1)))
-    head = f'{LIMIT} saniyede bitmedi, durduruldu.' if late else f'Çıkış kodu: {p.returncode}'
+    head = (f'{LIMIT} saniyede bitmedi, durduruldu. Aynı komutu olduğu gibi yineleme. Test komutuysa çıktıda sonucu görünmeyen dosyayı tek başına çalıştırıp takılan yeri bul; '
+            'geçen satırlar tüm testlerin geçtiği anlamına gelmez.') if late else f'Çıkış kodu: {p.returncode}'
     return head + '\n' + (shown(out) or '(çıktı yok)'), code == 0
 
 

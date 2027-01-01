@@ -1,6 +1,6 @@
 # Kalite kayıtları
 
-1.2.0 sürümünün her özelliği için iki dosya var: ne denendiğini anlatan QA kaydı ve kod incelemesi. Denenmeyenler de açıkça yazılıdır.
+1.2.0 ve sonrasının her özelliği için iki dosya var: ne denendiğini anlatan QA kaydı ve kod incelemesi. Denenmeyenler de açıkça yazılıdır.
 
 | Özellik | QA | Kod incelemesi |
 |---|---|---|
@@ -17,6 +17,7 @@
 | Panel içi terminal | [QA](11-terminal-qa.md) | [İnceleme](11-terminal-kod-inceleme.md) |
 | Uygulama önizlemesi | [QA](12-onizleme-qa.md) | [İnceleme](12-onizleme-kod-inceleme.md) |
 | Telefondan erişim | [QA](13-telefon-qa.md) | [İnceleme](13-telefon-kod-inceleme.md) |
+| Kapanabilen sol menü ve takılan testler (1.3.0) | [QA](14-menu-ve-takilan-test-qa.md) | [İnceleme](14-menu-ve-takilan-test-kod-inceleme.md) |
 
 ## İncelemede bulunup değiştirilmeyen
 

@@ -79,6 +79,8 @@ def eslint(out: str) -> list:
 
 
 NO_TESTS = 'test yok'  # Araç kurulu ama çalışacak test yok: geçti sayılmaz
+WAIT = {'Tür denetimi': 150, 'Kod kuralları': 150, 'Testler': 400}  # saniye
+STUCK = 'süre doldu'  # Bitmeyen araç: testler geçmiş olsa da süreç kapanmadıysa geçti sayılmaz
 
 
 def jest(out: str) -> list | str:
@@ -119,7 +121,7 @@ def node() -> str:
 
 
 def probe(where: Path, spot: Path, job: str = '') -> dict:
-    """Kontrolleri aynı anda çalıştırır: ad -> bulunan hatalar, çalışmadıysa None."""
+    """Kontrolleri aynı anda çalıştırır: ad -> bulunan hatalar, çalışmadıysa None, bitmediyse STUCK."""
     program, guard = node(), shield()
     if not program:
         return {}
@@ -135,10 +137,11 @@ def probe(where: Path, spot: Path, job: str = '') -> dict:
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf8', errors='replace')
             rounds.track(job, p)
             try:
-                out, _ = p.communicate(timeout=400 if name == 'Testler' else 150)
+                out, _ = p.communicate(timeout=WAIT[name])
             except subprocess.TimeoutExpired:
                 platform_runtime.kill_contained(p)
-                raise
+                result[name] = STUCK
+                return
             finally:
                 rounds.untrack(job, p)
                 platform_runtime.release_contained(p)
@@ -175,7 +178,7 @@ def baseline(p: str, base: Path, job: str = '') -> dict:
                 known[key] = json.loads(file.read_text('utf8'))
             except (OSError, ValueError):
                 found = probe(base / 'taban', spot, job)
-                if not found or None in found.values():
+                if not found or None in found.values() or STUCK in found.values():
                     return found  # Eksik ölçüm saklanmaz, sonraki kontrolde yinelenir
                 known[key] = found
                 project.write(file, json.dumps(found, ensure_ascii=False).encode('utf8'))
@@ -196,7 +199,10 @@ def check(p: str, base: Path, job: str = '') -> list:
     for name, found in probe(base / 'kod', spot, job).items():
         if found == NO_TESTS:
             continue
-        old = [] if before.get(name) == NO_TESTS else before.get(name)
+        old = [] if before.get(name) == NO_TESTS else None if before.get(name) == STUCK else before.get(name)
+        if found == STUCK:
+            out.append(dict(name=name, state='bitmedi', new=[], old=len(old or [])))
+            continue
         if found is None or found and old is None:  # Önceki hali ölçülemeyen kontrol hata saymaz
             out.append(dict(name=name, state='çalışmadı', new=[], old=len(old or [])))
             continue
@@ -221,5 +227,6 @@ def report_of(checks: list) -> str:
         'önceden': lambda c: f"yeni hata yok, önceden kalan {c['old']}",
         'hata': lambda c: f"{len(c['new'])} yeni hata",
         'çalışmadı': lambda c: 'çalışmadı',
+        'bitmedi': lambda c: 'süresi doldu, bitmedi',
     }
     return ' · '.join(f"{c['name']}: {say[c['state']](c)}" for c in checks) or 'Bu proje için otomatik kontrol yok'
