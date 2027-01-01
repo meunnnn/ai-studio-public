@@ -365,11 +365,24 @@ dialog iframe{display:block;width:100%;height:calc(100% - 56px);border:0;backgro
 dialog.wideone form input{width:100%;font:14px/1.5 Consolas,ui-monospace,monospace}
 dialog.preview{width:96vw;max-width:none;height:94vh;max-height:none;flex-direction:column;gap:12px}dialog.preview[open]{display:flex}
 dialog.preview>.rowed{flex-wrap:wrap;gap:8px}dialog.preview form input{flex:1;min-width:80px}
-dialog.preview .stage{flex:1;min-height:0;display:flex;justify-content:center;background:var(--bg);border-radius:10px;overflow:auto}
-dialog.preview iframe{border:0;height:100%;max-width:100%;background:#fff}dialog.preview p{margin:0}
+#pane .preview .stage{flex:1;min-height:0;display:flex;justify-content:center;background:var(--bg);border-radius:10px;overflow:auto}
+#pane .preview iframe{border:0;height:100%;max-width:100%;background:#fff;border-radius:10px}
 .seg{display:flex;gap:4px}.seg .on{background:var(--p3);color:var(--ink)}
 dialog.preview iframe{margin:0}
+/* sağ panel */
+#showPane{margin:16px 10px 0 0}#mic{margin-left:auto}#composer{container-type:inline-size}@container (max-width:430px){#people{order:-1;flex:1 0 100%}}
+#pane{flex:0 0 clamp(380px,42vw,760px);height:100%;display:flex;flex-direction:column;background:var(--p1);border-left:1px solid var(--line)}
+#paneTop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 8px 16px}
+#paneTabs{display:flex;gap:4px;overflow-x:auto}
+.seg1{min-height:36px;padding:0 12px;border-radius:9px;color:var(--mut);font-weight:500;white-space:nowrap}.seg1:hover{color:var(--ink)}.seg1[aria-selected=true]{background:var(--p3);color:var(--ink)}
+#pane>section{--end:20px;flex:1;min-height:0;overflow:auto;padding:8px 16px var(--end);display:flex;flex-direction:column;gap:16px;scrollbar-width:thin;scrollbar-color:var(--p3) transparent}
+#pane h1{font-size:20px;font-weight:600}#pane>section>*{flex:none}
+#pane .split{flex-direction:column;flex-wrap:nowrap;align-items:stretch}#pane .split>div{flex:none}#pane .diff{background:var(--bg)}#pane .foot{background:var(--p1)}
+#pane .termbox,#pane .preview{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}#pane .runlog.term{flex:1;height:auto;min-height:120px;margin:0;background:var(--bg)}
+#pane .termbox .rowed>span{overflow-wrap:anywhere}#pane .termbox .rowed{flex-wrap:nowrap}#pane .termbox input{width:100%;font:14px/1.5 Consolas,ui-monospace,monospace}#pane .preview>.rowed{flex-wrap:wrap;gap:8px}#pane .preview form{flex:1 1 200px}#pane .preview form input{flex:1;min-width:80px}#pane .preview p{margin:0}
+@media(max-width:1000px){#pane{position:fixed;inset:0;z-index:11;border:0}}
+@media(max-width:820px){#showPane{position:absolute;top:4px;right:6px;margin:0;z-index:5}#topbar{padding-right:56px}.seg1{min-height:44px}}
 /* telefondan erişim: bilgisayara özel düğmeler görünmez */
 .pin{font:600 22px/1.4 Consolas,ui-monospace,monospace;letter-spacing:2px}
-.remote #runButton,.remote #settingsSpot,.remote #team,.remote #connect,.remote #pause,.remote #mic,.remote #menubar,.noapprove #v-onaylar .foot button{display:none!important}
+.remote #runButton,.remote #settingsSpot,.remote #team,.remote #connect,.remote #pause,.remote #mic,.remote #menubar,.noapprove .approvals .foot button{display:none!important}
 .remote .hold:has(#runButton) #projectButton{width:100%}

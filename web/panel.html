@@ -52,11 +52,18 @@
   </form>
  </section>
  <section id="v-isler" class="view page" hidden></section>
- <section id="v-onaylar" class="view page" hidden></section>
+ <section id="v-onaylar" class="view page approvals" hidden></section>
  <section id="v-roller" class="view page" hidden></section>
  <section id="v-gunluk" class="view page" hidden></section>
  <section id="v-kurulum" class="view page" hidden></section>
 </main>
+<button type="button" class="icon" id="showPane" aria-label="Sağ paneli aç" title="Sağ paneli aç" aria-expanded="false" aria-controls="pane" hidden></button>
+<aside id="pane" aria-label="Sağ panel" hidden>
+ <div id="paneTop"><div id="paneTabs" role="tablist" aria-label="Sağ panel bölümleri"></div><button type="button" class="icon" id="hidePane" aria-label="Sağ paneli kapat" title="Sağ paneli kapat"></button></div>
+ <section id="p-fark" class="approvals" role="tabpanel" aria-labelledby="tab-fark"></section>
+ <section id="p-terminal" role="tabpanel" aria-labelledby="tab-terminal"></section>
+ <section id="p-onizleme" role="tabpanel" aria-labelledby="tab-onizleme"></section>
+</aside>
 </div>
 <div id="drop" hidden><b>Görsel ve videoları bırak</b><span>En fazla 8 dosya, bunların en fazla 2'si video</span></div>
 <div id="toast" role="status" hidden></div>

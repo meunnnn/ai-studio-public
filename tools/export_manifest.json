@@ -1,7 +1,7 @@
 {
   "package": "ai-studio-public",
   "edition": "V1.0-public",
-  "file_count": 83,
+  "file_count": 85,
   "files": {
     ".gitattributes": {
       "sha256": "73dc3ca1c78ddaaca010a1436ffcf90d07a8c770eae44ffee3f49c7e4cba55bf",
@@ -167,9 +167,17 @@
       "sha256": "c1f5ac4a6847a3152319db367576f2d3ac8de760b1b808ffaa66a9b043bf1a79",
       "bytes": 1699
     },
+    "docs/kalite/16-sag-panel-kod-inceleme.md": {
+      "sha256": "3a0a05b12696af0aa20b3b336790cd65765906fb31def66c7aa9bf89f6341d50",
+      "bytes": 1782
+    },
+    "docs/kalite/16-sag-panel-qa.md": {
+      "sha256": "85c2ab083030b9cb274d86a6e99b58586888794c69756e0aa9ca8a141b3d7fd7",
+      "bytes": 1763
+    },
     "docs/kalite/README.md": {
-      "sha256": "9c6ae122174e7e03a9daf6a8cacabacef8edc60cf526049756040f23ff63eac0",
-      "bytes": 2120
+      "sha256": "ecf04da7cfbd9a0f495739b817aa331b078905b45c237b88de32a611fb9d8a6f",
+      "bytes": 2214
     },
     "src/autopilot.py": {
       "sha256": "549f051fe86d243a0df66545e5cc35c9660f9dfead5f5f11ffcbd1f1d5809552",
@@ -316,24 +324,24 @@
       "bytes": 7896
     },
     "tools/export_public.py": {
-      "sha256": "6812948d333dfd27ded9ca0ea6df1c506b67b461a0609e9624a9c30dac6f074e",
-      "bytes": 11001
+      "sha256": "4514f59ec18164d1763559648e641eda38928a457488f3142e35f65fe6c90d12",
+      "bytes": 11087
     },
     "tools/requirements-app.txt": {
       "sha256": "c1b06eba52cdf89d51e369476f4441e72b66febb8b3a930e4160da13870a11e0",
       "bytes": 131
     },
     "web/app.css": {
-      "sha256": "57f8f24f65a92568f6e8aa11b518cada3474d16873db93ae46642764a0ba0bb8",
-      "bytes": 33405
+      "sha256": "546decfc3510bf2047632b8cc179d8702e9bf8140cf21fb3b9b5884ca127de62",
+      "bytes": 35207
     },
     "web/app.js": {
-      "sha256": "7d516e567f3d7b50d07b163f2331631454015b87afc6aaab0525748b4d1377ae",
-      "bytes": 168002
+      "sha256": "9a65e304a4f2a110c3058e4e6a996dd478d377f7a37a2419e4117c23585c56bc",
+      "bytes": 174532
     },
     "web/panel.html": {
-      "sha256": "ae0241ff7863d7018e1cf25bb2c28105a3d5bbbc6044e3f8363c5732b878bce1",
-      "bytes": 4500
+      "sha256": "6d8d0779a55fb9093bcb05066c8768b9b8fd1d354a8c4e40c0856134c4c25d32",
+      "bytes": 5209
     }
   }
 }

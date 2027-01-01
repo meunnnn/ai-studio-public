@@ -19,6 +19,7 @@
 | Telefondan erişim | [QA](13-telefon-qa.md) | [İnceleme](13-telefon-kod-inceleme.md) |
 | Kapanabilen sol menü ve takılan testler (1.3.0) | [QA](14-menu-ve-takilan-test-qa.md) | [İnceleme](14-menu-ve-takilan-test-kod-inceleme.md) |
 | Proje kartı (1.3.0) | [QA](15-proje-karti-qa.md) | [İnceleme](15-proje-karti-kod-inceleme.md) |
+| Sağ panel (1.3.0) | [QA](16-sag-panel-qa.md) | [İnceleme](16-sag-panel-kod-inceleme.md) |
 
 ## İncelemede bulunup değiştirilmeyen
 

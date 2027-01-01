@@ -25,7 +25,7 @@ const ICON={
  play:'M8 5l11 7-11 7z',
  x:'M7 7l10 10M17 7L7 17',
  down:'M7 10l5 5 5-5',
- menu:'M4 7h16M4 12h16M4 17h16',side:'M4 5h16v14H4zM9.5 5v14',
+ menu:'M4 7h16M4 12h16M4 17h16',side:'M4 5h16v14H4zM9.5 5v14',pane:'M4 5h16v14H4zM14.5 5v14',
  stop:'M7 7h10v10H7z',
  pause:'M9 6v12M15 6v12',
  lock:'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
@@ -247,9 +247,13 @@ function menu(btn,pop,fill){
  pop.addEventListener('keydown',e=>{if(!['ArrowDown','ArrowUp'].includes(e.key))return;e.preventDefault();const a=[...pop.querySelectorAll('button:not(:disabled),a')],k=a.indexOf(document.activeElement);a.at((k+(e.key==='ArrowDown'?1:-1)+a.length)%a.length).focus()});
  menus.push(M);M.btn=btn;M.pop=pop;return M}
 document.addEventListener('pointerdown',e=>{for(const m of menus)if(!m.pop.contains(e.target)&&!m.btn.contains(e.target))m.close();if(card&&!card.contains(e.target)&&!e.target.closest('.agent'))hideCard()});
-document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;const m=menus.find(m=>!m.pop.hidden);if(m){m.close();m.btn.focus()}else if(voice)stopVoice(true);else if(card){const a=$('agent-'+cardFor);hideCard();a.focus()}else if($('rail').classList.contains('open')){rail(false);$('openRail').focus()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;const m=menus.find(m=>!m.pop.hidden);if(m){m.close();m.btn.focus()}else if(voice)stopVoice(true);else if(card){const a=$('agent-'+cardFor);hideCard();a.focus()}else if($('rail').classList.contains('open')){rail(false);$('openRail').focus()}else if($('pane').contains(document.activeElement))closePane()});
 const entry=(icon,label,fn,note,more={})=>h('button',{type:'button',class:'item',onclick:fn,...more},icon&&ic(icon),h('span',{},label,note&&h('small',{text:note})));
-function rail(on){$('rail').classList.toggle('open',on);$('shade').hidden=!on;$('openRail').setAttribute('aria-expanded',on);$('main').inert=$('topbar').inert=on;if(on)$('projectButton').focus()}
+function rail(on){$('rail').classList.toggle('open',on);$('shade').hidden=!on;$('openRail').setAttribute('aria-expanded',on);setInert();if(on)$('projectButton').focus()}
+/* Açık menü veya tam ekran sağ panel, arkasında kalanı kapatır; ikisinin kararı yalnızca burada verilir */
+function setInert(){
+ const menu=$('rail'),over=!$('pane').hidden&&matchMedia('(max-width:1000px)').matches;$('main').inert=$('topbar').inert=over||menu.classList.contains('open');
+ if(over){menu.inert=true;menu.dataset.over='1'}else if(menu.dataset.over){menu.inert=false;delete menu.dataset.over}}
 matchMedia('(min-width:821px)').addEventListener('change',e=>{if(e.matches)rail(false)});
 function dialog(cls,label,...kids){const d=h('dialog',{class:cls,'aria-label':label},...kids);d.addEventListener('click',e=>{if(e.target===d)d.close()});d.onclose=()=>d.remove();document.body.append(d);d.showModal();return d}
 function zoom(src,label,video){const d=dialog('',label,h('div',{class:'rowed'},h('span',{class:'grow',text:label}),button('Kapat',()=>d.close(),'btn')),video?h('video',{src,controls:true,autoplay:true}):h('img',{src,alt:label}))}
@@ -300,6 +304,7 @@ function route(){
  else if(s==='roller')S.view='roller'
  else if(['isler','onaylar','gunluk'].includes(s)){S.view=s;if(s==='isler')S.tab='akis'}
  else{S.view='sohbet';if((s==='yeni'||!s)&&S.thread)enter('')}
+ if(narrow.matches)P.on=false; // Dar ekranda panel sayfanın üstünü kaplar
  draw();if(S.view==='sohbet')$('scroll').scrollTop=$('scroll').scrollHeight;else if(was!==S.view+S.tab)$('v-'+S.view).scrollTop=0}
 addEventListener('hashchange',()=>data&&route());
 const openThread=t=>{const j=ofThread(t).at(-1);if(!j)return;if(j.project===S.project)enter(t);go('#job='+j.id)};
@@ -323,10 +328,11 @@ function draw(){
  for(const v of ['sohbet','isler','onaylar','gunluk','kurulum','roller'])$('v-'+v).hidden=S.view!==v;
  if(S.view==='sohbet')drawTalk();
  else if(S.view==='isler')drawBoard();
- else if(S.view==='onaylar')drawApprovals();
+ else if(S.view==='onaylar')drawApprovals($('v-onaylar'));
  else if(S.view==='kurulum')drawSetup();
  else if(S.view==='roller')drawRoles();
  else drawLog();
+ drawPane();
  if(card){const key=cardKey();if(card.dataset.key!==key){const f=card.contains(document.activeElement);card.replaceChildren(...cardBody(cardFor));card.dataset.key=key;if(f)card.querySelector('button')?.focus()}}
  const n=waitingProps(S.project).length;document.title=(n?'('+n+') ':'')+'AI Studio'+(TEST?' · Test':'')}
 
@@ -1064,7 +1070,8 @@ function drawRoles(){
 
 /* ---- onaylar ---- */
 const ask=p=>p.pack?'Değişikliği incele':p.file+' dosyasını incele';
-function openProp(p){S.pick=p.proposal;go('#onaylar')}
+// Sohbetten açılan değişiklik yanda görünür, sohbetteki yer kaybolmaz
+function openProp(p){S.pick=p.proposal;S.view==='sohbet'?openPane('fark'):go('#onaylar')}
 const RESULT={'Onayla':'Uygulandı','Reddet':'Reddedildi','Geri al':'Geri alındı'};
 const packs=new Map(); // öneri -> dosya farkları
 async function loadPack(id){
@@ -1081,12 +1088,18 @@ const picked=e=>e.files.map(f=>f.path).filter(p=>!leftOut.get(e.proposal)?.has(p
 const approveText=e=>{const n=e.pack?picked(e).length:1;return !e.pack||n===e.files.length?'Onayla':n?n+' dosyayı onayla':'Dosya seç'};
 const listed=l=>h('ul',{},l.map(x=>h('li',{text:'#'+x.no+' '+x.text+(x.who!=='Kullanıcı'?' · '+x.who:'')})));
 const propState=p=>RESULT[decisions.get(p.proposal)]||(data.splitting?.includes(p.proposal)?'Ayrılıyor':data.adapting?.includes(p.proposal)?'Uyarlanıyor':fresh[p.proposal]===false?'Eskidi':'Bekliyor');
-function drawApprovals(){
+/* Aynı ekran ya Onaylar sayfasında ya sağ panelde durur, ikisinde birden değil */
+function drawApprovals(root){
+ const other=$(root.id==='p-fark'?'v-onaylar':'p-fark');if(other.firstChild){other.replaceChildren();last.approvals=null}
+ if([...root.querySelectorAll('form.remark textarea')].some(f=>f.value.trim())&&root.dataset.pick===S.project+S.pick){ // Yazılan yorum silinmesin, ama geçersiz kalan öneriye karar da verilmesin
+  const p=data.events.find(x=>x.proposal===root.dataset.shown),foot=root.querySelector('.foot');
+  if(foot&&p&&(renewed.has(p.proposal)||propState(p)!=='Bekliyor')&&!foot.dataset.old){foot.dataset.old='1';foot.inert=true;foot.firstChild.textContent='Bu değişiklik sen yazarken yenilendi veya karara bağlandı. Yorumunu kopyalayıp Vazgeç dersen güncel hali açılır.'}
+  return}
  while(renewed.has(S.pick))S.pick=renewed.get(S.pick);
  const all=data.events.filter(e=>e.proposal&&e.project===S.project&&!renewed.has(e.proposal)).reverse(),wait=all.filter(p=>propState(p)==='Bekliyor'),rest=all.filter(p=>!wait.includes(p));
  let e=all.find(p=>p.proposal===S.pick)||wait[0];
  const others=projects().filter(p=>p!==S.project&&waitingProps(p).length),past=S.open.has('gecmis')||e&&rest.includes(e);
- const key=JSON.stringify([S.project,e?.proposal,past,all.map(p=>p.proposal.slice(0,6)+propState(p)),others,e?.pack&&!!packs.get(e.proposal),e&&notesOf(e),!!running(jobs.get(e?.job)?.thread)]);if(!changed('approvals',key))return;
+ const key=JSON.stringify([root.id,S.project,e?.proposal,past,all.map(p=>p.proposal.slice(0,6)+propState(p)),others,e?.pack&&!!packs.get(e.proposal),e&&notesOf(e),!!running(jobs.get(e?.job)?.thread)]);if(!changed('approvals',key))return;
  const count=p=>{if(p.pack)return plus(sum(p));let a=0,d=0;for(const l of p.body.split('\n').slice(2)){if(l[0]==='+')a++;else if(l[0]==='-')d++}return '+'+a+' −'+d};
  const row=p=>h('button',{type:'button',class:'file','aria-current':p===e?'true':null,onclick:()=>{S.pick=p.proposal;draw()}},dot(p.who),h('span',{},p.file,h('small',{text:p.who+' · '+stamp(p.at)})),h('span',{text:propState(p)==='Bekliyor'?count(p):propState(p)}));
  const kids=[h('h1',{text:wait.length?wait.length+' onay bekliyor':'Onaylar'}),
@@ -1096,10 +1109,10 @@ function drawApprovals(){
   const s=e&&propState(e),j=e&&jobs.get(e.job),n=e&&notesOf(e);
   const decide=async(action,why)=>{
    if(action==='Geri al'&&!confirm(e.pack?e.files.length+' dosya bu değişiklikten önceki haline dönsün mü?':e.file+(e.revision==='new'?' kaldırılsın mı? Bu dosyayı öneri oluşturmuştu.':' önceki haline dönsün mü?')))return;
-   const foot=document.querySelector('#v-onaylar .foot');if(foot.inert)return;foot.inert=true; // Aynı öneriye iki kez karar gitmez
-   const some=action==='Onayla'&&e.pack&&picked(e).length<e.files.length,ok=await act('decision',{id:e.proposal,action,why,...(some?{files:picked(e)}:{})});foot.inert=false;if(!ok)return freshen();if(some){leftOut.delete(e.proposal);return toast('Seçtiğin dosyalar tek başına denetleniyor. Sorun yoksa uygulanır, kalanlar ayrı öneri olarak bekler.')}if(S.pick===e.proposal)S.pick='';await freshen();draw();
+   const foot=document.querySelector('.approvals .foot');if(foot.inert)return;foot.inert=true; // Aynı öneriye iki kez karar gitmez
+   const some=action==='Onayla'&&e.pack&&picked(e).length<e.files.length,ok=await act('decision',{id:e.proposal,action,why,...(some?{files:picked(e)}:{})});foot.inert=!!foot.dataset.old;if(!ok)return freshen();if(some){leftOut.delete(e.proposal);return toast('Seçtiğin dosyalar tek başına denetleniyor. Sorun yoksa uygulanır, kalanlar ayrı öneri olarak bekler.')}if(S.pick===e.proposal)S.pick='';await freshen();draw();
    if(action==='Onayla')toast(e.file+' güncellendi.','Geri al',()=>act('decision',{id:e.proposal,action:'Geri al'}).then(async ok=>{if(ok){toast(e.file+' önceki haline döndü.');await freshen();draw()}}));else toast(e.file+': '+RESULT[action].toLocaleLowerCase('tr')+'.')};
-  const inspect=async()=>{const foot=document.querySelector('#v-onaylar .foot');if(foot.inert)return;foot.inert=true;const id=await act('inspect',{id:e.proposal});foot.inert=false;if(id)toast('İnceleme başladı. Sonucu burada görünecek.','Konuşmayı aç',()=>go('#job='+id))};
+  const inspect=async()=>{const foot=document.querySelector('.approvals .foot');if(foot.inert)return;foot.inert=true;const id=await act('inspect',{id:e.proposal});foot.inert=!!foot.dataset.old;if(id)toast('İnceleme başladı. Sonucu burada görünecek.','Konuşmayı aç',()=>go('#job='+id))};
   const reject=()=>{const f=h('input',{type:'text',maxlength:300,placeholder:'Nedenini yazabilirsin','aria-label':'Ret nedeni',class:'grow'});
    const d=dialog('small','Reddet',h('h2',{text:'Reddedilsin mi?'}),h('p',{class:'mut',text:e.file+'. Bir neden yazarsan üç ajan da görür. Boş bırakabilirsin.'}),h('form',{class:'rowed',onsubmit:x=>{x.preventDefault();d.close();decide('Reddet',f.value.trim())}},f,h('button',{type:'submit',class:'btn main',text:'Reddet'}),button('Vazgeç',()=>d.close(),'btn')));f.focus()};
   kids.push(h('div',{class:'split'},h('div',{},wait.map(row),!wait.length&&h('p',{class:'mut',text:'Bekleyen öneri yok.'}),rest.length>0&&button((past?'Geçmişi gizle':'Geçmiş')+' · '+rest.length,()=>{if(past){S.open.delete('gecmis');if(rest.includes(e))S.pick=''}else S.open.add('gecmis');draw()}),past&&rest.map(row)),
@@ -1111,7 +1124,7 @@ function drawApprovals(){
      (s==='Bekliyor'||s==='Eskidi')&&button('Reddet',reject,'btn'),
      s==='Bekliyor'&&e.pack&&activeAgents().length>1&&!n.looks.length&&!n.looking&&!running(j?.thread)&&button('Başka ajana incelet',inspect,'btn'),
      (s==='Bekliyor'||s==='Eskidi')&&button(s==='Eskidi'&&e.pack?'Güncel kodla yeniden yap':reviseText(e),()=>s==='Bekliyor'&&remarksOf(e.proposal).length?sendRemarks(e):revise(e),'btn',{id:'reviseButton'}),s==='Bekliyor'&&button(approveText(e),()=>decide('Onayla'),'btn main',{id:'approve',disabled:e.pack&&!picked(e).length}),s==='Uygulandı'&&button('Geri al',()=>decide('Geri al'),'btn'))]:(wait.length>0||past)&&h('p',{class:'mut',text:'Listeden bir öneri seç.'}))))}
- put('v-onaylar',kids)}
+ const y=root.dataset.shown===(e?.proposal||'')?root.scrollTop:0;root.dataset.shown=e?.proposal||'';root.dataset.pick=S.project+S.pick;root.replaceChildren(...kids.flat().filter(Boolean));root.scrollTop=y}
 const lineClass=l=>l[0]==='+'?'add':l[0]==='-'?'del':l.startsWith('@@')?'at':'';
 /* Satır yorumları: gönderilene kadar yalnızca burada durur */
 const remarks=new Map(),remarksOf=id=>remarks.get(id)||[];
@@ -1132,17 +1145,17 @@ const remarkView=(e,r)=>{const box=h('div',{class:'remark'},h('span',{class:'gro
 function writeRemark(e,row,spot){
  if(row.nextElementSibling?.matches('form.remark'))return row.nextElementSibling.querySelector('textarea').focus();
  const f=h('textarea',{rows:2,maxlength:500,placeholder:'Bu satır için ne değişsin?','aria-label':spot.path+' '+spot.line+'. satır için yorum'});
- const save=()=>{const text=f.value.trim();if(!text)return f.focus();const r={...spot,text};setRemarks(e,[...remarksOf(e.proposal),r]);box.replaceWith(remarkView(e,r))};
- f.onkeydown=x=>{if(x.key==='Escape'){x.stopPropagation();box.remove()}else if(x.key==='Enter'&&!x.shiftKey&&!x.isComposing){x.preventDefault();save()}};
- const box=h('form',{class:'remark',onsubmit:x=>{x.preventDefault();save()}},f,h('div',{class:'rowed'},h('button',{type:'submit',class:'btn main',text:'Yorum ekle'}),button('Vazgeç',()=>box.remove(),'btn')));
+ const save=()=>{const text=f.value.trim();if(!text)return f.focus();if(renewed.has(e.proposal)||propState(e)!=='Bekliyor')return toast('Bu değişiklik artık geçerli değil. Yorumunu kopyala, Vazgeç deyince güncel hali açılır.');const r={...spot,text};setRemarks(e,[...remarksOf(e.proposal),r]);box.replaceWith(remarkView(e,r));draw()};
+ f.onkeydown=x=>{if(x.key==='Escape'){x.stopPropagation();box.remove();draw()}else if(x.key==='Enter'&&!x.shiftKey&&!x.isComposing){x.preventDefault();save()}};
+ const box=h('form',{class:'remark',onsubmit:x=>{x.preventDefault();save()}},f,h('div',{class:'rowed'},h('button',{type:'submit',class:'btn main',text:'Yorum ekle'}),button('Vazgeç',()=>{box.remove();draw()},'btn')));
  row.after(box);f.focus();box.scrollIntoView({block:'center'})}
 async function sendRemarks(e){
  const j=jobs.get(e.job),list=remarksOf(e.proposal),who=activeAgents().includes(e.who)?e.who:activeAgents()[0];if(!j||!who)return;
  if(blocking(j.thread))return toast('Bu konuşmada iş sürüyor, bitince gönder.');
  const text='Hazırladığın değişikliğe satır yorumlarım var. Hepsini uygula:\n'+list.map((r,i)=>(i+1)+'. '+r.path+':'+r.line+(r.old?' (silinen satır)':'')+' `'+clip(r.code.trim(),100)+'`\n'+r.text).join('\n');
  if(text.length>3400)return toast('Yorumlar tek mesaja sığmıyor. Birkaçını silip iki seferde gönder.');
- const foot=document.querySelector('#v-onaylar .foot');if(foot?.inert)return;if(foot)foot.inert=true;
- const id=await act('job',{project:e.project,text,mode:'Görev',people:[who],thread:j.thread,share:j.start.share!==false,code:true,web:false});if(foot)foot.inert=false;
+ const foot=document.querySelector('.approvals .foot');if(foot?.inert)return;if(foot)foot.inert=true;
+ const id=await act('job',{project:e.project,text,mode:'Görev',people:[who],thread:j.thread,share:j.start.share!==false,code:true,web:false});if(foot)foot.inert=!!foot.dataset.old;
  if(id){remarks.delete(e.proposal);S.view='sohbet';go('#job='+id);loop()}}
 /* Aynı değişikliğin sonraki mesajlarla yenilenmiş eski sürümleri, yeniden eskiye */
 function versionsOf(e){
@@ -1236,7 +1249,7 @@ async function runDialog(){
    acts.replaceChildren(...[
     up?button('Durdur',()=>go1('stop'),'btn main'):editing?button('Kaydet ve çalıştır',async()=>{if(await go1('save',rows())){editing=false;go1('start')}},'btn main'):button(r?.state==='hata'?'Yeniden dene':'Çalıştır',()=>go1('start'),'btn main'),
     !up&&(editing?x.saved&&button('Kendiliğinden bul',async()=>{await go1('save',[]);editing=!x.steps.length;paint(true)},'btn'):button('Komutları düzenle',()=>{editing=true;paint(true)},'btn')),
-    r?.url&&button('Önizle',()=>{box.close();previewDialog(r.url)},'btn'),
+    r?.url&&button('Önizle',()=>{box.close();openPane('onizleme')},'btn'),
     r?.url&&h('a',{class:'btn',href:r.url,target:'_blank',rel:'noopener',text:'Tarayıcıda aç'}),
     !up&&r?.phone&&button('Emülatörü kapat',()=>go1('stop'),'btn'),
     r&&r.state!=='açılıyor'&&x.log.length&&button('Günlüğü ekibe sor',()=>{box.close();compose('Uygulamayı çalıştırınca sorun çıktı. Nedenini bul ve düzelt.'+(r.why?'\nHata: '+r.why:'')+'\n\nGünlüğün sonu:\n'+x.log.slice(-40).join('\n').slice(-3000))},'btn'),
@@ -1264,16 +1277,16 @@ function phoneDialog(){
 
 /* ---- önizleme: çalışan uygulamanın sayfası panelin içinde ---- */
 const LOCAL=/^http:\/\/(localhost|127\.0\.0\.1):\d+(\/|$)/;
-function previewDialog(url){
- if(!LOCAL.test(url)||new URL(url).origin===location.origin)return toast('Yalnızca bu bilgisayarda çalışan sayfa önizlenebilir.');
+const canShow=url=>LOCAL.test(url||'')&&new URL(url).origin!==location.origin;
+function previewView(url){
  const root=new URL(url).origin,SIZE=[['Geniş',0],['Tablet',768],['Telefon',390]];let w=keep.get('previewWidth',0),now=url;
  // Sayfa kendi kökeninde çalışır: paneli okuyamaz, panele istek gönderemez, panelin adresini değiştiremez
  const frame=h('iframe',{src:url,title:'Uygulama önizlemesi',sandbox:'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-downloads',referrerpolicy:'no-referrer'});
  const path=h('input',{type:'text',value:url.slice(root.length)||'/','aria-label':'Sayfa yolu',spellcheck:'false'}),out=h('a',{class:'btn',href:url,target:'_blank',rel:'noopener',text:'Tarayıcıda aç'});
  const open=()=>{const p=path.value.trim();let to;try{to=new URL(p||'/',root)}catch{return}if(to.origin!==root)return toast('Yalnızca '+root+' adresindeki sayfalar açılır.');now=to.href;path.value=now.slice(root.length);out.href=now;frame.src=now};
  const sizes=h('div',{class:'seg'}),paint=()=>{frame.style.width=w?w+'px':'100%';sizes.replaceChildren(...SIZE.map(([t,n])=>button(t,()=>{w=n;keep.set('previewWidth',n);paint()},'btn'+(n===w?' on':''),{'aria-pressed':String(n===w)})))};paint();
- const d=dialog('preview','Uygulama önizlemesi',h('div',{class:'rowed'},h('form',{class:'rowed grow',onsubmit:e=>{e.preventDefault();open()}},h('span',{class:'mut small',text:root.slice(7)}),path),button('Yenile',open,'btn'),sizes,out,button('Kapat',()=>d.close(),'btn')),h('div',{class:'stage'},frame),
-  h('p',{class:'mut small',text:'Sayfa boş kalıyorsa uygulama çerçeve içinde açılmayı engelliyor olabilir. O zaman tarayıcıda aç.'}));return d}
+ return h('div',{class:'preview'},h('div',{class:'rowed'},h('form',{class:'rowed grow',onsubmit:e=>{e.preventDefault();open()}},h('span',{class:'mut small',text:root.slice(7)}),path),button('Yenile',open,'btn'),sizes,out),h('div',{class:'stage'},frame),
+  h('p',{class:'mut small',text:'Sayfa boş kalıyorsa uygulama çerçeve içinde açılmayı engelliyor olabilir. O zaman tarayıcıda aç.'}))}
 
 /* ---- proje kartı ---- */
 async function cardDialog(){
@@ -1285,7 +1298,7 @@ async function cardDialog(){
  const keepRows=()=>{draft=[...body.querySelectorAll('.cmdrow')].map(r=>({name:r.children[0].value,cmd:r.children[1].value,dir:r.children[2].value}))};
  const edit=list=>{draft=list;paint();const rows=body.querySelectorAll('.cmdrow');rows[rows.length-1]?.querySelector('input').focus()};
  const row=(s,i)=>h('div',{class:'cmdrow'},h('input',{type:'text',value:s.name,maxlength:30,placeholder:'Ad','aria-label':'Komutun adı'}),h('input',{type:'text',value:s.cmd,maxlength:500,spellcheck:'false',placeholder:'örnek: npm test','aria-label':'Komut'}),h('input',{type:'text',value:s.dir,spellcheck:'false',placeholder:'alt klasör','aria-label':'Alt klasör, boşsa projenin kendisi'}),button(ic('x'),()=>{keepRows();draft.splice(i,1);paint()},'icon',{'aria-label':(s.name||'Komut')+' satırını kaldır',title:'Kaldır'}));
- const line=s=>h('div',{class:'cmdline'},h('div',{class:'grow'},h('b',{text:s.name}),h('code',{text:s.cmd}),h('small',{class:'mut',text:s.dir?s.dir+' klasöründe':'projenin klasöründe'})),button('Çalıştır',async()=>{if(await send({do:'run',step:s})){d.close();terminalDialog(project)}},'btn',{'aria-label':s.name+' komutunu çalıştır'}));
+ const line=s=>h('div',{class:'cmdline'},h('div',{class:'grow'},h('b',{text:s.name}),h('code',{text:s.cmd}),h('small',{class:'mut',text:s.dir?s.dir+' klasöründe':'projenin klasöründe'})),button('Çalıştır',async()=>{if(await send({do:'run',step:s})){d.close();openPane('terminal')}},'btn',{'aria-label':s.name+' komutunu çalıştır'}));
  function paint(){body.replaceChildren(...[
   h('div',{class:'rowed'},h('code',{class:'grow path',text:x.path}),button('Yolu kopyala',()=>copy(x.path),'btn')),
   h('div',{class:'rowed'},x.editors.map((e,i)=>button(e.name+' ile aç',open(e.id,e.name),'btn'+(i?'':' main'))),button('Klasörü aç',open('folder','Klasör'),'btn')),
@@ -1299,21 +1312,59 @@ async function cardDialog(){
  const d=dialog('small','Proje kartı',h('h2',{text:project}),body,wrong,h('div',{class:'rowed',style:'margin-top:16px'},h('span',{class:'grow'}),button('Kapat',()=>d.close(),'btn')));paint()}
 
 /* ---- terminal: yalnızca kullanıcı yazar ---- */
-async function terminalDialog(project=S.project){
- let rev=-1,x=null,timer,at=0;
+/* Görünürken yenilenir; gizlenince komut ve yazılan satır durur, yeniden açılınca kaldığı yerden sürer */
+function terminalView(project){
+ let rev=-1,x={running:false,past:[]},timer,at=0,on=false,y=0,low=true,sending=false,asked=0,got=0;
  const get=()=>fetch('/terminal?project='+encodeURIComponent(project)+'&rev='+rev).then(r=>r.json()).then(r=>{if(r.error)throw Error(r.error);return r});
  const where=h('span',{class:'mut small grow'}),log=h('div',{class:'runlog term',tabindex:0,role:'log','aria-label':'Terminal çıktısı'}),input=h('input',{type:'text',autocomplete:'off',spellcheck:'false','aria-label':'Komut'}),wrong=h('p',{class:'wrong',role:'alert',hidden:true});
  const stop=button('Durdur',()=>go1('stop'),'btn');
- const load=async()=>{x=await get();if(x.text!==null){const end=log.scrollTop+log.clientHeight>=log.scrollHeight-30||rev<0;log.textContent=x.text||'Komutlar projenin gerçek kod klasöründe, senin yetkinle çalışır. Ajanlar bu terminali kullanamaz.';if(end)log.scrollTop=log.scrollHeight}rev=x.rev;where.textContent=x.cwd;stop.disabled=!x.running;input.placeholder=x.running?'Program soru sorarsa cevabını yaz':'Komut yaz, Enter ile çalıştır'};
+ const seen=()=>log.offsetParent!==null;log.onscroll=()=>{if(seen()){y=log.scrollTop;low=y+log.clientHeight>=log.scrollHeight-30}};
+ const load=async()=>{const n=++asked,now=await get();if(n<got)return;got=n;x=now; // Geç gelen eski yanıt yenisini ezmez
+  const was=where.textContent;if(x.text!==null||was!==x.cwd){const end=log.scrollTop+log.clientHeight>=log.scrollHeight-30||rev<0;where.textContent=x.cwd;if(x.text!==null)log.textContent=x.text||'Komutlar projenin gerçek kod klasöründe, senin yetkinle çalışır. Ajanlar bu terminali kullanamaz.';if(end)log.scrollTop=log.scrollHeight}rev=x.rev;stop.disabled=!x.running;input.placeholder=x.running?'Program soru sorarsa cevabını yaz':'Komut yaz, Enter ile çalıştır'};
  const go1=async(what,text)=>{wrong.hidden=true;try{await post('terminal',{project,do:what,text});await load();return true}catch(e){wrong.textContent=e.message;wrong.hidden=false}};
- try{await load()}catch(e){return toast(e.message||'Terminal açılamadı.')}
- const d=dialog('wideone','Terminal',h('div',{class:'rowed'},h('h2',{text:project+' terminali'})),h('div',{class:'rowed'},where,stop),log,h('form',{onsubmit:async e=>{e.preventDefault();const t=input.value;if(!x.running&&!t.trim())return;input.value='';at=0;if(await go1(x.running?'say':'run',t)){clearTimeout(timer);tick()}else if(!input.value)input.value=t}},input),wrong,
-  h('div',{class:'rowed',style:'margin-top:14px'},button('Çıktıyı ekibe sor',()=>{const t=log.textContent.slice(-3000);if(rev<1||!t.trim())return;d.close();compose('Terminal çıktısına bak, sorunu bul ve düzelt.\n\n'+t)},'btn'),h('span',{class:'grow'}),button('Kapat',()=>d.close(),'btn')));
+ const root=h('div',{class:'termbox'},h('div',{class:'rowed'},where,stop),log,h('form',{onsubmit:async e=>{e.preventDefault();const t=input.value,was=x.running;if(sending||!was&&!t.trim())return;
+  sending=true;try{await load();
+  if(x.running!==was){wrong.textContent=was?'Program bu arada bitti, yazdığın gönderilmedi. Komut olarak çalıştırmak için yeniden Enter\'a bas.':'Bu arada bir komut çalışıyor, yazdığın gönderilmedi. Ona cevap olarak göndermek için yeniden Enter\'a bas.';wrong.hidden=false;return}
+  input.value='';at=0;if(await go1(was?'say':'run',t))tick();else if(!input.value)input.value=t
+  }catch(e){wrong.textContent=e.message;wrong.hidden=false}finally{sending=false}}},input),wrong,
+  h('div',{class:'rowed'},button('Çıktıyı ekibe sor',()=>{const t=log.textContent.slice(-3000);if(rev<1||!t.trim())return;compose('Terminal çıktısına bak, sorunu bul ve düzelt.\n\n'+t)},'btn')));
  input.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){const p=x.past;if(!p.length)return;e.preventDefault();at=Math.max(0,Math.min(p.length,at+(e.key==='ArrowUp'?1:-1)));input.value=at?p[p.length-at]:''}
   else if(e.key==='c'&&e.ctrlKey&&x.running&&input.selectionStart===input.selectionEnd){e.preventDefault();go1('stop')}};
- log.scrollTop=log.scrollHeight;input.focus();
- const tick=async()=>{if(!d.isConnected)return;try{await load()}catch{}clearTimeout(timer);timer=setTimeout(tick,x.running?300:1500)};tick();
- d.addEventListener('close',()=>clearTimeout(timer))}
+ const tick=async()=>{clearTimeout(timer);if(!seen()){on=false;return}on=true;try{await load();wrong.dataset.net&&(wrong.hidden=true,delete wrong.dataset.net)}catch(e){wrong.textContent=e.message||'Terminal okunamadı.';wrong.hidden=false;wrong.dataset.net='1'}clearTimeout(timer);timer=setTimeout(tick,x.running?300:1500)};
+ return Object.assign(root,{wake(){if(!on)tick()},start:()=>input.focus(),back(){log.scrollTop=low?log.scrollHeight:y}})}
+
+/* ---- sağ panel: sohbetin yanında değişiklikler, terminal ve önizleme ---- */
+const PANES=[['fark','Değişiklikler'],['terminal','Terminal'],['onizleme','Önizleme']];
+const narrow=matchMedia('(max-width:1000px)'),P={on:!narrow.matches&&keep.get('pane',false),tab:keep.get('paneTab','fark'),from:null,terms:new Map()};
+/* Genişlik değişince sohbette okunan yer aynı kalsın */
+function holdSpot(change){
+ const box=$('scroll');if(S.view!=='sohbet'||!box.clientHeight)return change();
+ const end=box.scrollTop+box.clientHeight>=box.scrollHeight-60,top=box.getBoundingClientRect().top,el=[...$('log').children,...$('now').children].find(x=>x.getBoundingClientRect().bottom>top);
+ const a=el?.getBoundingClientRect(),part=a&&a.height?(top-a.top)/a.height:0;change();
+ if(end)box.scrollTop=box.scrollHeight;else if(el?.isConnected){const b=el.getBoundingClientRect();box.scrollTop+=b.top+(part>0?part*b.height:top-a.top)-top}}
+function openPane(tab){
+ if(REMOTE())tab='fark';if(!$('pane').contains(document.activeElement)&&!P.on)P.from=document.activeElement;
+ P.on=true;P.tab=tab;keep.set('pane',true);keep.set('paneTab',tab);holdSpot(draw);
+ const view=tab==='terminal'&&P.terms.get(S.project);view&&view.isConnected?view.start():$('tab-'+tab)?.focus()}
+function closePane(){
+ P.on=false;keep.set('pane',false);holdSpot(draw);
+ const back=P.from?.isConnected&&P.from!==document.body&&P.from.offsetParent?P.from:!$('showPane').hidden?$('showPane'):$('draft');P.from=null;back.focus({preventScroll:true})}
+function drawPane(){
+ const remote=REMOTE(),tab=remote?'fark':P.tab,show=P.on&&!!S.project&&!data.setup?.needsOnboarding&&!(tab==='fark'&&S.view==='onaylar'),code=!!data.code?.[S.project],r=data.runs?.[S.project];
+ $('pane').hidden=!show;$('showPane').hidden=P.on||remote||!S.project||S.view!=='sohbet';setInert();
+ if(!show)return;
+ if(changed('paneTabs',[tab,remote]))put('paneTabs',PANES.filter(([k])=>!remote||k==='fark').map(([k,t])=>h('button',{type:'button',class:'seg1',role:'tab',id:'tab-'+k,'aria-selected':String(k===tab),'aria-controls':'p-'+k,tabindex:k===tab?0:-1,text:t,onclick:()=>openPane(k)})));
+ for(const [k] of PANES)$('p-'+k).hidden=k!==tab;
+ if(tab==='fark')return drawApprovals($('p-fark'));
+ if(tab==='terminal'){
+  if(changed('paneTerm',[S.project,code])){
+   if(code&&!P.terms.has(S.project))P.terms.set(S.project,terminalView(S.project));
+   put('p-terminal',code?P.terms.get(S.project):noCode('Terminal projenin kod klasöründe çalışır.'));P.terms.get(S.project)?.back()}
+  return P.terms.get(S.project)?.wake()}
+ // Aynı adres için çerçeve yeniden kurulmaz; uygulamadaki sayfa yerinde kalır
+ if(changed('panePreview',[S.project,code,r?.url,r?.state,r?.phone]))put('p-onizleme',!code?noCode('Önizleme için önce kod klasörü gerekir.'):canShow(r?.url)?previewView(r.url):h('div',{class:'stack'},h('p',{class:'mut',text:r?.phone?'Bu uygulama emülatörde açık, panelin içinde gösterilemiyor.':r?.state==='açılıyor'?'Uygulama açılıyor, hazır olunca burada görünecek.':r?.state==='açık'?'Uygulama çalışıyor ama açılacak bir sayfa adresi vermedi.':'Uygulama çalışmıyor. Çalıştırınca sayfası burada açılır.'}),h('div',{},button('Uygulama penceresi',()=>$('runButton').click(),'btn'))))}
+const noCode=t=>h('div',{class:'stack'},h('p',{class:'mut',text:t+' Bu projeye henüz klasör bağlı değil.'}),h('div',{},button('Kod klasörü bağla',linkCode,'btn')));
+narrow.addEventListener('change',()=>data&&draw());
 // Komutlar bir kez görülüp başlatıldıktan sonra düğme uygulamayı doğrudan açar
 $('runButton').onclick=async()=>{const p=S.project,r=data.runs?.[p],known=keep.get('ran.'+p,false);rail(false);const run=await runDialog();if(run&&known&&(!r||r.state==='durdu'))run('start');if(run)keep.set('ran.'+p,true)};
 
@@ -1465,7 +1516,7 @@ menu($('projectButton'),$('projectMenu'),M=>[
  S.project&&!REMOTE()&&entry('code','Kod klasörü',()=>{M.close();linkCode()},data.code?.[S.project]?.path||'Bağlı değil. Ajanlar yalnızca metin üretir'),
  data.code?.[S.project]?.android&&entry('phone','Android Studio\'da aç',()=>{M.close();act('open',{project:S.project}).then(ok=>ok!==undefined&&toast('Android Studio açılıyor.'))}),
  data.code?.[S.project]&&!REMOTE()&&entry('lock','Ajan yetkisi',()=>{M.close();accessDialog()},ACCESS.find(a=>a[0]===(data.access?.[S.project]||'duzenle'))[1]),
- data.code?.[S.project]&&!REMOTE()&&entry('term','Terminal',()=>{M.close();terminalDialog()},'Projenin klasöründe komut yaz'),
+ data.code?.[S.project]&&!REMOTE()&&entry('term','Terminal',()=>{M.close();openPane('terminal')},'Projenin klasöründe komut yaz'),
  S.project&&!REMOTE()&&h('a',{class:'item',href:'/progress?project='+encodeURIComponent(S.project),target:'_blank',rel:'noopener'},ic('file'),h('span',{text:'İlerleme dosyası'})),
 ]);
 menu($('modeButton'),$('modeMenu'),M=>MODES.map(([n,t],i)=>entry(null,n,()=>{const swap=!S.mode!==!i;S.mode=i;keep.set('mode',i);if(swap){S.people=savedPeople();S.force={}}M.close();if(S.file&&(i===1||i===2||i===4)){S.file='';hintText('Bu modda dosya düzenlenmez.')}draw();$('draft').focus()},t,{'aria-current':i===S.mode?'true':null})));
@@ -1477,7 +1528,9 @@ menu($('more'),$('moreMenu'),M=>[
  entry('note','Yalnızca not bırak',()=>{M.close();send(true)},'Ekip hafızasına eklenir, ajan çağrılmaz',{disabled:locked()||!S.share||!S.project}),
  entry('lock',S.share?'Özel konuşma yap':'Ekiple paylaş',()=>{S.share=!S.share;M.close();draw()},S.share?'Mesajlar diğer konuşmalara aktarılmaz':'Mesajlar projedeki ekibe aktarılır',{disabled:locked()})
 ]);
-put('openRail',ic('menu'));put('hideRail',ic('side'));put('showRail',ic('side'));
+put('openRail',ic('menu'));put('hideRail',ic('side'));put('showRail',ic('side'));put('showPane',ic('pane'));put('hidePane',ic('x'));
+$('showPane').onclick=()=>openPane(P.tab);$('hidePane').onclick=closePane;
+$('paneTabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const all=[...$('paneTabs').children],i=all.indexOf(document.activeElement);openPane(all.at((i+(e.key==='ArrowRight'?1:-1))%all.length).id.slice(4));$('tab-'+P.tab).focus()};
 $('hideRail').onclick=()=>{setSide(false);$('showRail').focus()};$('showRail').onclick=()=>{setSide(true);$('hideRail').focus()};
 put('newTalk',ic('plus'));put('more',ic('plus'));
 $('openRail').onclick=()=>rail(true);$('shade').onclick=()=>{rail(false);$('openRail').focus()};$('newTalk').onclick=()=>newTalk();$('findTalk').oninput=()=>draw();

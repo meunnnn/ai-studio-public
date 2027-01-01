@@ -51,6 +51,8 @@ ALLOWLIST = {
     'docs/kalite/14-menu-ve-takilan-test-qa.md',
     'docs/kalite/15-proje-karti-kod-inceleme.md',
     'docs/kalite/15-proje-karti-qa.md',
+    'docs/kalite/16-sag-panel-kod-inceleme.md',
+    'docs/kalite/16-sag-panel-qa.md',
     'docs/kalite/README.md',
     'src/autopilot.py',
     'src/runner.py',
