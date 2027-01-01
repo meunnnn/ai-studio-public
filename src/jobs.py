@@ -2,7 +2,7 @@
 from studio import *
 from concurrent.futures import ThreadPoolExecutor
 import base64, contextlib, hashlib, uuid
-import board, checks as checks_, config, crew, guard, hub, ledger, platform_runtime, project, providers, recall, review, roles, rounds, shots, studio, terminal
+import board, checks as checks_, config, crew, guard, hub, ledger, notify, platform_runtime, project, providers, recall, review, roles, rounds, shots, studio, terminal
 from rounds import AgentError, CallError, JobError, call, check, names, off, stop
 from crew import Cancelled, OF
 
@@ -96,6 +96,7 @@ def event(j: dict, who: str, phase: str, body: str = '', **extra) -> None:
                 msg=extra['msg'], at=datetime.now().astimezone().isoformat(timespec='seconds'),
                 project=j['project'], job=j['job'], thread=j['thread'], who=who, body=body,
             ))
+        safely(notify.note, j, phase)
         review.status(j['project'])
         if phase in closed:
             safely(ledger.publish, j['project'])
@@ -1328,16 +1329,18 @@ def launch():
 
 
 def worker():
-    import later, phone
+    import awake, later, phone
     while True:
         time.sleep(0.5)
         try:
             spool()
             launch()
+            safely(awake.tick)  # Uyanık tutma isteği hep bu iş parçacığından yapılır
             later.tick()
             phone.tick()
             board.tick()
             shots.tick()
+            notify.tick()
         except Exception as error:
             print('Kuyruk hatası:', type(error).__name__, error, file=sys.stderr)
             time.sleep(2)

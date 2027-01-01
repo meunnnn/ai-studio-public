@@ -110,7 +110,7 @@ async function act(path,body){try{const id=await post(path,body);await sync();re
 let turn=0,applied=0,timer;
 async function sync(){
  const mine=++turn;let d;
- try{const r=await fetch('/events',{headers:data&&boot?{'X-Since':boot+':'+data.events.length}:{}});if(!r.ok)throw Error();d=await r.json()}
+ try{const r=await fetch('/events',{headers:{...(data&&boot?{'X-Since':boot+':'+data.events.length}:{}),...(!document.hidden&&document.hasFocus()?{'X-Seen':'1'}:{})}});if(!r.ok)throw Error();d=await r.json()}
  catch{if(mine<applied)return;offline=true;if(data)draw();else{put('banner',h('div',{},'AI Studio sunucusuna bağlanılamıyor. Klasördeki Baslat.cmd veya Baslat.command dosyasını aç.'));$('banner').hidden=false}return}
  if(mine<applied)return;applied=mine;const first=!data;
  if(d.prompts)promptsCache=d.prompts;
@@ -1430,6 +1430,8 @@ const BAR=[
   entry('note','Anlamına göre arama',x(()=>kitSetup('anlam')),data.kit?.anlam.ready?'Kurulu':'Kurulu değil'),
   h('hr'),
   entry(data.update?.auto?'check':'x','Yeni sürümleri kendiliğinden denetle',x(()=>act('updates/auto',{on:!data.update?.auto})),data.update?.auto?'Açık':'Kapalı'),
+  entry(data.notify?'check':'x','Bildirimler',x(()=>act('settings',{notify:!data.notify})),data.notify?'Açık. Panel önde değilken haber verir':'Kapalı'),
+  entry(data.awake?.on?'check':'x','İş sürerken uyanık tut',x(()=>act('settings',{awake:!data.awake?.on})),!data.awake?.on?'Kapalı':data.awake.now?'Açık. Şu an bilgisayar uyumaz':'Açık. Şu an süren iş yok'),
   entry('phone','Telefondan erişim',x(phoneDialog),data.phone?.on?'Açık':'Kapalı')]],
  ['Yardım',x=>[
   entry('gift','Güncellemeleri denetle',x(checkUpdates)),

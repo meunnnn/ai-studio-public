@@ -73,6 +73,8 @@ def _default_config() -> dict:
         'project_runs': {},
         'project_commands': {},
         'editor': '',
+        'notify': True,
+        'awake': True,
         'project_access': {},
         'phone': {'approve': False, 'devices': []},
         'providers': {
@@ -100,7 +102,8 @@ def load() -> dict:
                     base['allow_paid_failover'] = bool(raw.get('allow_paid_failover', False))
                     base['auto_ideas'] = raw.get('auto_ideas') is True
                     base['parallel'] = raw['parallel'] if raw.get('parallel') in (1, 2, 3) and raw['parallel'] is not True else 2
-                    base['check_updates'] = raw.get('check_updates') is not False
+                    for on in ('check_updates', 'notify', 'awake'):  # Kapatılmadıkça açık
+                        base[on] = raw.get(on) is not False
                     projs = [str(p).strip() for p in (raw.get('projects') or []) if isinstance(p, str) and str(p).strip()]
                     base['projects'] = list(dict.fromkeys(projs))
                     paths = raw.get('project_paths')
@@ -380,7 +383,7 @@ def set_parallel(n: int) -> int:
 
 
 def switch(name: str, on: bool) -> bool:
-    """Aç/kapa ayarı: 'check_updates' veya 'auto_ideas'."""
+    """Aç/kapa ayarı: 'check_updates', 'auto_ideas', 'notify' veya 'awake'."""
     with _lock:
         cfg = load()
         cfg[name] = bool(on)

@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 
 
 os.environ['AI_STUDIO_RELEASES'] = 'off'  # Testler GitHub'a bağlanmaz
+os.environ['AI_STUDIO_NOTIFY'] = 'off'
 
 
 class RuntimeAndProviderTests(unittest.TestCase):
@@ -1438,6 +1439,114 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(config.load()['editor'], 'cursor')
         do(do='save', steps=[])
         self.assertNotIn(self.P, config.load()['project_commands'])
+
+    def test_computer_stays_awake_only_while_work_really_runs(self):
+        import autopilot, awake, config, crew, jobs
+        asked, clock = [], [1000.0]
+        alive = mock.Mock(is_alive=lambda: True)
+        with mock.patch.object(awake, 'request', lambda on: asked.append(on) or True), mock.patch.object(awake.time, 'monotonic', lambda: clock[0]), \
+             mock.patch.dict(awake.now, dict(on=False, last=0.0, proc=None, retry=0.0)), mock.patch.dict(crew.seats, clear=True), \
+             mock.patch.dict(crew.waiting, clear=True), mock.patch.dict(jobs.threads, clear=True), mock.patch.dict(autopilot.pending, clear=True):
+            awake.tick()
+            self.assertEqual(asked, [], 'İş yokken istek yok')
+            jobs.threads['a'] = alive
+            crew.waiting[('a', 'yanıt')] = dict(pool=[])
+            autopilot.pending['t'] = dict(job='b')
+            jobs.threads['b'] = alive
+            awake.tick()
+            self.assertEqual(asked, [], 'Kota veya izin bekleyen iş uyanık tutmaz')
+            crew.seats[('a', 'yanıt')] = 'Claude'
+            awake.tick()
+            awake.tick()
+            self.assertEqual(asked, [True], 'İstek bir kez yapılır')
+            crew.seats.clear()
+            clock[0] += awake.LINGER - 1
+            awake.tick()
+            self.assertEqual(asked, [True], 'Adımlar arasındaki kısa boşlukta bırakılmaz')
+            clock[0] += 2
+            awake.tick()
+            self.assertEqual(asked, [True, False])
+            crew.waiting.clear()  # Ajan yok ama panel testleri çalışıyor
+            awake.tick()
+            self.assertEqual(asked, [True, False, True])
+            config.switch('awake', False)
+            self.addCleanup(config.switch, 'awake', True)
+            awake.tick()
+            self.assertEqual(asked, [True, False, True, False], 'Ayar kapanınca hemen bırakılır')
+            awake.tick()
+            self.assertEqual(len(asked), 4)
+
+    @unittest.skipIf(os.name == 'nt', 'Windows yardımcı süreç kullanmaz')
+    def test_wake_helper_leaves_no_process_behind(self):
+        import awake
+        if not shutil.which('caffeinate' if sys.platform == 'darwin' else 'systemd-inhibit'):
+            self.skipTest('yardımcı program yok')
+        self.assertTrue(awake.request(True))
+        group = awake.now['proc'].pid
+        time.sleep(0.5)
+        awake.close()
+        time.sleep(0.5)
+        with self.assertRaises(ProcessLookupError):
+            os.killpg(group, 0)
+
+    def test_notifications_come_once_and_only_when_needed(self):
+        import config, notify, studio
+        self.code_project()
+        shown, clock = [], [1000.0]
+        job = lambda: dict(job=uuid.uuid4().hex[:10], project=self.P, mode='Görev', people=['Claude'])
+
+        def later(seconds=notify.WAIT + 1):
+            clock[0] += seconds
+            notify.tick()
+            out, shown[:] = list(shown), []
+            return out
+        with mock.patch.object(notify, 'show', lambda *a: shown.append(a)), mock.patch.object(notify, 'queue', []), mock.patch.object(notify, 'asked', set()), \
+             mock.patch.dict(notify.eye, at=-1e9), mock.patch.object(notify.time, 'monotonic', lambda: clock[0]):
+            import jobs
+            a = job()
+            a['thread'] = a['job']
+            jobs.event(a, 'Kullanıcı', 'Sırada', 'gizli metin')
+            jobs.event(a, 'Studio', 'Bitti', 'x')
+            self.assertEqual(later(1), [], 'Devamı gelebilir, biraz beklenir')
+            self.assertEqual(later(), [(self.P, 'İş bitti.')])
+            self.assertEqual(later(), [], 'Aynı haber yinelenmez')
+            jobs.event(a, 'Kullanıcı', 'İptal', 'x')
+            self.assertEqual(later(), [], 'Kullanıcının durdurduğu iş haber edilmez')
+            jobs.event(a, 'Studio', 'Bitti', 'x')
+            clock[0] += 1
+            notify.seen()
+            self.assertEqual(later(), [], 'Panel önündeyken bildirim çıkmaz')
+            clock[0] += 1
+            jobs.event(a, 'Studio', 'Bitti', 'x')
+            self.assertEqual(len(later()), 1, 'Panelden ayrıldıktan hemen sonra biten iş kaybolmaz')
+            # Aynı konuşmada sıradaki iş sürerken ara adım haber edilmez
+            b = dict(job(), thread=a['thread'])
+            jobs.event(b, 'Kullanıcı', 'Sırada', 'y')
+            jobs.event(a, 'Studio', 'Bitti', 'x')
+            self.assertEqual(later(), [])
+            import autopilot
+            jobs.event(b, 'Studio', 'Medium izni', 'x')
+            self.assertEqual(later(), [], 'Bu arada cevaplanan izin haber edilmez')
+            jobs.event(b, 'Studio', 'Kesildi', 'x')
+            later()
+            with mock.patch.dict(autopilot.pending, {'t': dict(job=b['job'], choice='')}):
+                for _ in range(2):
+                    jobs.event(b, 'Studio', 'Medium izni', 'x')
+                self.assertEqual(later(), [(self.P, notify.TEXT['izin'])], 'Bir iş için izin bir kez haber edilir')
+                jobs.event(b, 'Studio', 'Medium izni', 'x')
+                self.assertEqual(later(), [])
+            jobs.event(b, 'Studio', 'Bitti', 'x')
+            later()
+            key = self.offer(uuid.uuid4().hex[:10], {'a.txt': 'yeni\n'})
+            e = self.pack_of(key)
+            c = dict(job(), job=e['job'], thread=e['job'])
+            jobs.event(c, 'Studio', 'Bitti', 'x')
+            jobs.event(dict(job(), thread='z'), 'Studio', 'Kesildi', 'x')
+            self.assertEqual(later(), [(self.P, '1 onay bekliyor, 1 iş yarıda kaldı.')], 'Peş peşe gelenler tek bildirimdir')
+            config.switch('notify', False)
+            self.addCleanup(config.switch, 'notify', True)
+            jobs.event(c, 'Studio', 'Bitti', 'x')
+            self.assertEqual(later(), [])
 
     def test_terminal_runs_what_the_user_types(self):
         import jobs, shell

@@ -1,7 +1,7 @@
 {
   "package": "ai-studio-public",
   "edition": "V1.0-public",
-  "file_count": 85,
+  "file_count": 89,
   "files": {
     ".gitattributes": {
       "sha256": "73dc3ca1c78ddaaca010a1436ffcf90d07a8c770eae44ffee3f49c7e4cba55bf",
@@ -175,13 +175,25 @@
       "sha256": "85c2ab083030b9cb274d86a6e99b58586888794c69756e0aa9ca8a141b3d7fd7",
       "bytes": 1763
     },
+    "docs/kalite/17-bildirim-ve-uyanik-tutma-kod-inceleme.md": {
+      "sha256": "e1cbd6ae58f501846daf1e19241ebb86950783d8b1e91c471bb4bbcdec331c0d",
+      "bytes": 1419
+    },
+    "docs/kalite/17-bildirim-ve-uyanik-tutma-qa.md": {
+      "sha256": "f29e741810cb7a5782e38adf1168a735c94f60074b504b00e5df04e42c19f6ef",
+      "bytes": 1843
+    },
     "docs/kalite/README.md": {
-      "sha256": "ecf04da7cfbd9a0f495739b817aa331b078905b45c237b88de32a611fb9d8a6f",
-      "bytes": 2214
+      "sha256": "f9b7a10f0dac378c27d9ec8f0c3a5aabaa981f52867412281351bd528581915c",
+      "bytes": 2353
     },
     "src/autopilot.py": {
-      "sha256": "549f051fe86d243a0df66545e5cc35c9660f9dfead5f5f11ffcbd1f1d5809552",
-      "bytes": 18123
+      "sha256": "fa6234ab467525a7c83222a1cc1a38787946de23919fcf48c860a16825d90365",
+      "bytes": 18139
+    },
+    "src/awake.py": {
+      "sha256": "1e9bdd733d6547d829ef94def825ec0fe6b9b772753bf93a7c8b44529a453133",
+      "bytes": 2608
     },
     "src/board.py": {
       "sha256": "1b5d25b9b8e52ae98fcd535a73328085cb7c15d219eabb52cb25cd7b1f98ef59",
@@ -196,8 +208,8 @@
       "bytes": 9751
     },
     "src/config.py": {
-      "sha256": "0d0fd9268bda414aa30c5327aa9b99445c071ee5d56f408e803dee188f46379b",
-      "bytes": 19667
+      "sha256": "47885c2e613ee49e806e23be024878c20973fa292a6bd2162c3418c45d16396b",
+      "bytes": 19807
     },
     "src/crew.py": {
       "sha256": "dc26b6b108e3cafa1c0344f65ebb75b1286a99aa0d5df801cdbface9bafaff69",
@@ -228,8 +240,8 @@
       "bytes": 9865
     },
     "src/jobs.py": {
-      "sha256": "87c75c386618717b8b68925c8060b66551dc09baa223d1c9408cffa11d943ae7",
-      "bytes": 68761
+      "sha256": "a5be12cbc3a2e6ee6e4d4f58030dd160ef1a23e392025e76185345af2b2e6430",
+      "bytes": 68935
     },
     "src/kit.py": {
       "sha256": "048cae0fdae57a6a5c5b8f168e44ed60baad3f93e46caf6db845075ab337aed7",
@@ -242,6 +254,10 @@
     "src/ledger.py": {
       "sha256": "b96ae6d5fa8465d9e8648ff4338df44a10b8db4bbe1d229d63990141e09d6d8d",
       "bytes": 22515
+    },
+    "src/notify.py": {
+      "sha256": "d589d8561769e133c8e986a6144322f431a033c971ff3865bef32e093b5c60d4",
+      "bytes": 8718
     },
     "src/phone.py": {
       "sha256": "7e71b277149b77e864f63a5591168236054e73f0ff033afacfbd181cd1122973",
@@ -296,8 +312,8 @@
       "bytes": 4156
     },
     "src/studio.py": {
-      "sha256": "461d5b05d48a7165ccadd28a232bf86f147bf537922526a377d1ff1d278e240a",
-      "bytes": 33340
+      "sha256": "ba08ede0ea6986e523fab3cc76041b16bf125a2edaadf75a65262939936dd9ed",
+      "bytes": 34438
     },
     "src/terminal.py": {
       "sha256": "63c8e47f8f66bc40ba40766955d7c553b2fc854dd017610db911cccc0f682438",
@@ -316,16 +332,16 @@
       "bytes": 2970
     },
     "tests/test_runtime_and_providers.py": {
-      "sha256": "7889c96788bfb332a2f6209dbb72c52d2ece29ac6c82bd4cbcd9de417de4674b",
-      "bytes": 104925
+      "sha256": "1ae835eb6f96bc480afb785cd976f161ac917213c252bc9350d82490c449a76e",
+      "bytes": 110707
     },
     "tools/build_app.py": {
       "sha256": "6ed5003fb1e14a37a162882fcb4c6eac2ca815d874e84d4b96d2035e76698ec0",
       "bytes": 7896
     },
     "tools/export_public.py": {
-      "sha256": "4514f59ec18164d1763559648e641eda38928a457488f3142e35f65fe6c90d12",
-      "bytes": 11087
+      "sha256": "ab7757e3ff83a6a1f4dabac2fb549f14689f954aa0663312978a8a9ff0cb1344",
+      "bytes": 11244
     },
     "tools/requirements-app.txt": {
       "sha256": "c1b06eba52cdf89d51e369476f4441e72b66febb8b3a930e4160da13870a11e0",
@@ -336,8 +352,8 @@
       "bytes": 35207
     },
     "web/app.js": {
-      "sha256": "9a65e304a4f2a110c3058e4e6a996dd478d377f7a37a2419e4117c23585c56bc",
-      "bytes": 174532
+      "sha256": "993819a080d72fbb0dff6d993ccf024282477098f2f16a117e377b28fd17d990",
+      "bytes": 174980
     },
     "web/panel.html": {
       "sha256": "6d8d0779a55fb9093bcb05066c8768b9b8fd1d354a8c4e40c0856134c4c25d32",

@@ -103,7 +103,8 @@ def snapshot(since: int) -> dict:
     start = since if 0 <= since <= len(items) else 0
     crewed = crew.view()
     projs = jobs.projects()
-    import ideas, kit, later, phone, roles, runner, shots, terminal, updates
+    import awake, ideas, kit, later, phone, roles, runner, shots, terminal, updates
+    cfg = config.load()
     setup_info = config.public_view(D)
     kits = kit.view()
     return dict(
@@ -118,6 +119,8 @@ def snapshot(since: int) -> dict:
         later=later.view(),
         phone=phone.view(),
         quota=quota,
+        notify=cfg['notify'],
+        awake=dict(on=cfg['awake'], now=awake.now['on']),
         quotaBusy=rounds.refreshing.locked(),
         off=rounds.off(),
         **crewed,
@@ -259,6 +262,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == '/setup':
             return self.send(json.dumps({**config.public_view(D), 'prompts': providers.setup_prompts(D, PORT)}, ensure_ascii=False).encode('utf8'))
         if route == '/events':
+            if self.headers.get('X-Seen') == '1':  # Panel penceresi önde
+                import notify
+                notify.seen()
             known_boot, _, count = self.headers.get('X-Since', '').partition(':')
             return self.send(json.dumps(snapshot(int(count) if known_boot == boot and count.isdecimal() else 0), ensure_ascii=False).encode('utf8'))
         if route == '/report':
@@ -407,6 +413,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(json.dumps({'id': config.set_parallel(x['parallel'])}).encode('utf8'))
                 if self.path == '/settings' and 'auto_ideas' in x:
                     return self.send(json.dumps({'id': config.switch('auto_ideas', x['auto_ideas'])}).encode('utf8'))
+                if self.path == '/settings' and ('notify' in x or 'awake' in x):
+                    import notify
+                    name = 'notify' if 'notify' in x else 'awake'
+                    on = config.switch(name, x[name] is True)
+                    record('Kullanıcı', 'Kontrol', ('Bildirimler ' if name == 'notify' else 'İş sürerken uyanık tutma ') + ('açıldı' if on else 'kapatıldı'))
+                    if name == 'notify':
+                        safely(notify.show, 'AI Studio', 'Bildirimler açık. İş bitince veya sana ihtiyaç olunca böyle haber veririm.') if on else safely(notify.clear)
+                    return self.send(json.dumps({'id': on}).encode('utf8'))
                 if self.path == '/settings':
                     allowed = config.set_paid_failover(bool(x['paid_failover']))
                     record('Kullanıcı', 'Kontrol', 'Ücretli API modeline otomatik devir ' + ('açıldı' if allowed else 'kapatıldı'))
@@ -642,10 +656,12 @@ def prepare() -> Server:
 def finish() -> None:
     """Süren onay yazımı bitsin, sonra günlük kilitliyken alt süreçler kapansın:
     yarım kalan işler hata değil "yarıda kaldı" sayılır ve sonraki açılışta sürdürülebilir."""
-    import phone, rounds, runner, sense, shell, shots
+    import awake, notify, phone, rounds, runner, sense, shell, shots
+    safely(notify.close)  # Bildirim parçacığı da günlük kilidini ister, kilitten önce kapanır
     lock.acquire(timeout=20)
     rounds.stop_all()
     safely(phone.stop)
+    safely(awake.close)
     safely(sense.close)
     safely(runner.close)
     safely(shell.close)

@@ -30,7 +30,7 @@ def effort(job, n, reason, seconds=75):
         return 'low'
     token = uuid.uuid4().hex
     with lock:
-        pending[token] = dict(until=time.monotonic() + seconds, choice='')
+        pending[token] = dict(job=job['job'], until=time.monotonic() + seconds, choice='')
         j.event(job, 'Studio', 'Medium izni', reason, target=n, ticket=token, expires=int(time.time() + seconds))
     try:
         while not pending[token]['choice'] and time.monotonic() < pending[token]['until'] and j.valid(job):
