@@ -22,6 +22,7 @@
 | Sağ panel (1.3.0) | [QA](16-sag-panel-qa.md) | [İnceleme](16-sag-panel-kod-inceleme.md) |
 | Bildirim ve uyanık tutma (1.3.0) | [QA](17-bildirim-ve-uyanik-tutma-qa.md) | [İnceleme](17-bildirim-ve-uyanik-tutma-kod-inceleme.md) |
 | Ayarlar sayfası ve Kararın izi verisi (1.3.0) | [QA](18-ayarlar-ve-karar-izi-qa.md) | [İnceleme](18-ayarlar-ve-karar-izi-kod-inceleme.md) |
+| Kaldığım yer ve Kararın izi ekranı (1.3.0) | [QA](19-kaldigim-yer-ve-karar-izi-qa.md) | [İnceleme](19-kaldigim-yer-ve-karar-izi-kod-inceleme.md) |
 
 ## İncelemede bulunup değiştirilmeyen
 

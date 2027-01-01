@@ -1,7 +1,7 @@
 {
   "package": "ai-studio-public",
   "edition": "V1.0-public",
-  "file_count": 92,
+  "file_count": 94,
   "files": {
     ".gitattributes": {
       "sha256": "73dc3ca1c78ddaaca010a1436ffcf90d07a8c770eae44ffee3f49c7e4cba55bf",
@@ -191,9 +191,17 @@
       "sha256": "c66ef7c1f63194366a908733338d3ac3d88eb002c76668397b760749ceccda2e",
       "bytes": 1754
     },
+    "docs/kalite/19-kaldigim-yer-ve-karar-izi-kod-inceleme.md": {
+      "sha256": "b813e673397abf6afe58a5338dc0921f7f7eacdb30922a17b92cc73506b43c59",
+      "bytes": 1201
+    },
+    "docs/kalite/19-kaldigim-yer-ve-karar-izi-qa.md": {
+      "sha256": "6a277bb393951b857f29e41ccbe3078043c1dcde853d3a7b781427598eaebe04",
+      "bytes": 1616
+    },
     "docs/kalite/README.md": {
-      "sha256": "0f161f0b8559a76fdfd31ceb2ccd7bd09619ba73a7baf6e91636ee7458fd71bb",
-      "bytes": 2498
+      "sha256": "52ba492fe7a82a07a376a0385eaf7ebedbb268b15b2330320f53bfa45fbd882f",
+      "bytes": 2653
     },
     "src/autopilot.py": {
       "sha256": "fa6234ab467525a7c83222a1cc1a38787946de23919fcf48c860a16825d90365",
@@ -352,20 +360,20 @@
       "bytes": 7896
     },
     "tools/export_public.py": {
-      "sha256": "17bc07799aa5c57e2e03a543bde2a482313fa0890f1186850ec3fd3ae2443aaa",
-      "bytes": 11372
+      "sha256": "86f5f77f3bed98919cee8724a2559052b69397f5e174a242e30eac1abf2e0378",
+      "bytes": 11490
     },
     "tools/requirements-app.txt": {
       "sha256": "c1b06eba52cdf89d51e369476f4441e72b66febb8b3a930e4160da13870a11e0",
       "bytes": 131
     },
     "web/app.css": {
-      "sha256": "fd4037fb01706f7942166f4656ab3ff43800352dc7ec7d50b3e8b55c923e85e4",
-      "bytes": 36010
+      "sha256": "c821a1a2302f0397a0c5f8115d8cd2b70a731b6807418b0d68acebbcb109100a",
+      "bytes": 36885
     },
     "web/app.js": {
-      "sha256": "2713ea7db54d5071c9d3f8a9c9c2a07b1b97ad6451ceff2818c2be87825bbac0",
-      "bytes": 179345
+      "sha256": "51833a99f05bdc871518aa1635fd09941a91a6cbf576360a42ef89cb3612a244",
+      "bytes": 187087
     },
     "web/panel.html": {
       "sha256": "c974b5c39332484cd85d4960a653dff1532f54cb8d7700f16617a9388f0e5abc",

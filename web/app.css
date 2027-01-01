@@ -155,7 +155,13 @@ input[type=search],input[type=text],input[type=password],select{min-height:40px;
 #log:empty,#now:empty{display:none}
 .empty #scroll .column{justify-content:flex-end}
 .empty #scroll{flex:0 1 46%}.empty #scroll .column{min-height:100%}
-#brief{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px}#brief:empty{display:none}#brief b{font-weight:600;color:var(--ink)}#brief .pill{color:var(--mut)}
+#brief{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;min-height:0;overflow:auto}
+.left{flex:1 1 100%;gap:18px;padding:16px 18px}.left ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}.left li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.left li>.grow{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.left .linklike{text-align:left;font-weight:500}
+.trail{list-style:none;margin:18px 0;padding:0 0 0 18px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:20px}dialog.small .trail p{margin:0}.trail+.rowed{margin-top:4px}dialog h2[tabindex]{outline:0}
+.left section>.quiet{margin:8px 0 0 -10px}
+.trail li{display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}.trail .step-in{padding:12px 14px;border-radius:10px;background:var(--p2);display:flex;flex-direction:column;gap:6px}
+.why{flex-wrap:wrap;gap:4px 8px}.why button{text-align:left}
+#brief:empty{display:none}#brief b{font-weight:600;color:var(--ink)}#brief .pill{color:var(--mut)}
 @media(max-width:760px){.empty #scroll{flex:1}}
 .empty #talkTitle{font-size:30px}
 .mine{align-self:flex-end;max-width:min(560px,92%);display:flex;flex-direction:column;align-items:flex-end;gap:8px}

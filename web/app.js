@@ -326,7 +326,7 @@ const last={};
 function changed(id,key){key=JSON.stringify(key);if(last[id]===key)return false;last[id]=key;return true}
 function draw(){
  if(!data)return;
- drawRail();drawBanner();drawUpdate();
+ visit();drawRail();drawBanner();drawUpdate();
  for(const v of ['sohbet','isler','onaylar','gunluk','kurulum','roller','ayarlar'])$('v-'+v).hidden=S.view!==v;
  if(S.view==='sohbet')drawTalk();
  else if(S.view==='isler')drawBoard();
@@ -560,11 +560,43 @@ function drawSetup(){
 }
 
 /* ---- sohbet ---- */
+/* Kaldığım yer: kullanıcı en az 15 dakika yokken olanlar. Ziyaret proje başına tutulur, yalnızca panel öndeyken ilerler */
+const AWAY=9e5,visitOf=p=>keep.get('ziyaret',{})[p];
+// Kart gösterilmeden yeniden uzaklaşıldıysa eski haberler kaybolmaz, başlangıç yerinde kalır
+function sinceOf(p){const v=visitOf(p);return !v?Date.now():Date.now()-v.seen>AWAY&&v.shown?v.seen:v.since}
+function setVisit(p,since,shown){keep.set('ziyaret',{...keep.get('ziyaret',{}),[p]:{seen:Date.now(),since,shown}})}
+const facing=()=>!document.hidden&&document.hasFocus();
+function visit(){const p=S.project,v=visitOf(p);if(p&&facing()&&(!v||Date.now()-v.seen>6e4))setVisit(p,sinceOf(p),!v||v.shown&&Date.now()-v.seen<=AWAY)}
+const handed=(list,from)=>{const e=list.flatMap(j=>j.ev).findLast(e=>e.phase==='Devir'&&new Date(e.at)>from);return e?(e.origin&&e.target?e.origin+' bırakınca '+e.target+' devraldı':e.body):''};
+function whereLeft(){
+ const from=sinceOf(S.project),talks=new Map(),you=[],run=[],news=[],at=l=>new Date(l.at(-1).ev.at(-1).at);
+ for(const j of jobs.values())if(j.project===S.project&&j.mode!=='Not'&&!meta(j.thread).closed){const l=talks.get(j.thread);l?l.push(j):talks.set(j.thread,[j])}
+ for(const p of waitingPlans())if(p.state==='öneri')you.push({id:p.id,name:meta(p.thread).name||'Plan',open:()=>go('#isler'),text:'Hazırlanan plan onayını bekliyor',acts:[button('Planı incele',()=>go('#isler'),'btn main')]});
+ for(const [t,list] of [...talks].sort((a,b)=>at(b[1])-at(a[1]))){
+  const j=list.at(-1),shift=handed(list,from),item={id:list.flatMap(x=>[x.id,...x.props.map(p=>p.proposal)]).join(),name:nameOf(t),open:()=>openThread(t)},say=(...l)=>l.filter(Boolean).join(' · ');
+  // Kullanıcının kendi karara bağladığı iş haber değildir
+  const done=list.filter(x=>x.end?.phase==='Bitti'&&new Date(x.end.at)>from&&!x.props.some(p=>RESULT[decisions.get(p.proposal)])),before=done.filter(x=>x!==j).length;
+  if(!isTask(t)){if(done.length)news.push({...item,text:say(done.length>1?done.length+' yanıt geldi':'Yanıt geldi',shift)});continue}
+  const [lane,next,acts]=stage(t),text=say(next,shift),mine=lane==='you'||!j.end;
+  if(lane==='you')you.push({...item,text,acts});else if(!j.end)run.push({...item,text:text||'Sürüyor',acts});
+  if(mine?before:done.length)news.push({...item,text:mine?(before>1?before+' iş':'Bir iş')+' bitti, yenisi '+(j.end?'seni bekliyor':'sürüyor'):say(done.length>1?done.length+' iş bitti':'Bitti',text)})}
+ const wrote=book().items.filter(x=>x.who!=='Kullanıcı'&&new Date(x.at)>from),count=(k,name)=>{const n=wrote.filter(x=>x.type===k).length;return n&&n+' '+name},said=[count('karar','karar'),count('bulgu','bulgu'),count('itiraz','itiraz')].filter(Boolean);
+ if(said.length)news.push({id:'defter',name:'Ekip defteri',open:()=>go('#kararlar'),text:said.join(', ')+' eklendi'});
+ const out=outside().filter(e=>new Date(e.at)>from),files=new Set(out.flatMap(e=>e.parts.map(f=>f.path))).size;
+ if(files)news.push({id:'dis',name:'Panel dışı',open:()=>go('#isler'),text:files+' dosya değişti'});
+ return {you,run,news}}
 function drawBrief(on){
- if(!S.project){put('brief');return}
- const busy=[...jobs.values()].filter(j=>j.project===S.project&&!j.end).length,wait=waitingProps(S.project).length,bugs=book().items.filter(x=>alive(x)&&x.type==='bulgu').length;
- if(!changed('brief',[on,busy,wait,bugs]))return;
- put('brief',on&&[[busy,'süren iş','#isler'],[wait,'onay bekliyor','#onaylar'],[bugs,'açık bulgu','#kararlar']].filter(x=>x[0]).map(([n,t,to])=>h('button',{type:'button',class:'pill',onclick:()=>go(to)},h('b',{text:n}),' '+t)))}
+ if(!S.project||!on){last.briefFrom='';if(changed('brief',''))put('brief');return}
+ // Hesap yalnızca bir şey değişince veya dakikada bir yapılır
+ const v=visitOf(S.project); const plain=l=>l.map(x=>[x.id,x.name,x.text]),wide=['Seni bekliyor','Sürüyor','Sen yokken'].map(n=>S.open.has(n));
+ if(!changed('briefFrom',[S.project,wide,boot,data.events.length,data.waits,data.seats,data.paused,data.adapting,pendingProps(S.project).map(p=>fresh[p.proposal]),board().plans.map(p=>p.id+p.state),book().items.map(x=>x.no+x.state),sinceOf(S.project),Math.floor(Date.now()/6e4)]))return;
+ const bugs=book().items.filter(x=>alive(x)&&x.type==='bulgu').length,w=whereLeft();
+ if(facing()&&v&&!v.shown&&(w.news.length<4||wide[2]))setVisit(S.project,v.since,true); // Sığmayan haber varken görülmüş sayılmaz
+ if(!changed('brief',[S.project,plain(w.you),plain(w.run),plain(w.news),bugs,wide]))return;
+ const row=x=>h('li',{},h('div',{class:'grow'},h('button',{type:'button',class:'linklike',onclick:x.open,text:x.name}),h('p',{class:'mut small',text:x.text})),x.acts?.[0]);
+ const part=(name,list,extra)=>list.length>0&&h('section',{'aria-label':name},h('div',{class:'rowed'},h('b',{class:'grow',text:name}),extra),h('ul',{},(S.open.has(name)?list:list.slice(0,3)).map(row)),list.length>3&&button(S.open.has(name)?'Daha az göster':'ve '+(list.length-3)+' tane daha',()=>toggle(name)));
+ const card=[part('Seni bekliyor',w.you),part('Sürüyor',w.run),part('Sen yokken',w.news,(w.news.length<4||S.open.has('Sen yokken'))&&button('Gördüm',()=>{setVisit(S.project,Date.now(),true);S.open.delete('Sen yokken');draw()}))].filter(Boolean);
+ put('brief',card.length>0&&h('div',{class:'panel left',role:'region','aria-label':'Kaldığın yer'},card),bugs>0&&h('button',{type:'button',class:'pill',onclick:()=>go('#kararlar')},h('b',{text:bugs}),' açık bulgu'))}
 
 function drawTalk(){
  if(data.setup?.needsOnboarding){go('#kurulum');return}
@@ -881,10 +913,33 @@ function entryCard(x){
  const items=book().items,against=items.filter(y=>y.type==='itiraz'&&y.on===x.no&&y.state==='açık'),mineToo=x.who==='Kullanıcı'||x.state==='onaylandı',p=x.type==='bulgu'&&x.draft&&packOf(x);
  if(S.edit===x.no&&x.type==='karar')return h('form',{class:'entry rowed',onsubmit:async e=>{e.preventDefault();const f=e.currentTarget.querySelector('input'),t=f.value.trim();if(!t)return;if(t===x.text||await mark('değiştir',x.no,{text:t})){S.edit=0;draw()}},onkeydown:e=>{if(e.key==='Escape'){S.edit=0;draw()}}},h('input',{type:'text',id:'editRule','data-no':x.no,maxlength:400,value:x.text,'aria-label':'#'+x.no+' kararının yeni hali',class:'grow'}),h('button',{type:'submit',class:'btn main',text:'Kaydet'}),button('Vazgeç',()=>{S.edit=0;draw()},'btn'));
  return h('article',{class:'entry'},h('p',{},h('span',{class:'mut',text:'#'+x.no+' '}),x.text),
-  h('div',{class:'mut small',text:[x.type==='karar'&&x.who==='Kullanıcı'?(x.via?x.via+' senin mesajından aktardı':''):x.who+(x.roles.length?' · '+x.roles.join(' ve '):''),x.state==='onaylandı'&&'sen onayladın',stamp(x.at),x.state==='düzeltildi'?x.by+' düzelttiğini söylüyor, onayınla kapanır':'',x.draft&&x.state!=='düzeltildi'&&'onay bekleyen değişiklikte',knows(x)].filter(Boolean).join(' · ')}),
+  h('div',{class:'mut small',text:[x.type==='karar'&&x.who==='Kullanıcı'?(x.via?x.via+' senin mesajından aktardı':''):x.who+(x.roles.length?' · '+x.roles.join(' ve '):''),x.state==='onaylandı'&&'sen onayladın',stamp(x.at),x.trail&&TRAIL[x.trail.state].toLocaleLowerCase('tr'),x.state==='düzeltildi'?x.by+' düzelttiğini söylüyor, onayınla kapanır':'',x.draft&&x.state!=='düzeltildi'&&'onay bekleyen değişiklikte',knows(x)].filter(Boolean).join(' · ')}),
   against.map(y=>h('div',{class:'against'},h('p',{},h('b',{text:y.who+' itiraz etti: '}),y.text),h('div',{class:'rowed'},button(x.type==='karar'?'Karar kalsın':'Bulgu kalsın',()=>mark('kalsın',y.no),'btn'),button(x.type==='karar'?'Kararı kaldır':'Bulguyu kapat',()=>mark(x.type==='karar'?'kaldır':'kapat',x.no),'btn')))),
   h('div',{class:'acts'},x.type==='karar'?[button('Değiştir',()=>{S.edit=x.no;draw();$('editRule')?.focus()}),!against.length&&button('Kaldır',()=>undoable('kaldır',x,'kaldırıldı.'))]:[p?button('Değişikliği incele',()=>openProp(p)):x.state==='açık'&&button('Düzelttir',()=>fixIt(x)),!against.length&&button('Kapat',()=>undoable('kapat',x,'kapandı.'))],
-   x.thread&&ofThread(x.thread).length>0&&button('Konuşmayı aç',()=>openThread(x.thread))))}
+   x.type==='karar'&&button('İzi gör',()=>trailDialog(x.no)),x.thread&&ofThread(x.thread).length>0&&button('Konuşmayı aç',()=>openThread(x.thread))))}
+/* Kararın izi: karar, itirazlar, değişiklik ve kontrol. Yalnızca kayıtlı bağlar gösterilir, yoksa yok denir */
+const TRAIL={uygulandı:'Uygulandı',kısmen:'Bir bölümü uygulandı',bekliyor:'Değişiklik onay bekliyor',reddedildi:'Değişiklik reddedildi','geri alındı':'Değişiklik geri alındı'};
+function trailDialog(no){
+ const items=book().items,x=items.find(y=>y.no===no);if(!x)return;
+ const step=(name,...c)=>h('li',{},h('b',{text:name}),...c.flat()),small=t=>h('p',{class:'mut small',text:t}),leave=fn=>()=>{d.close();fn()};
+ const older=[];for(let y=x;y?.replaces&&older.length<20;){y=items.find(z=>z.no===y.replaces);if(y)older.push(y)}
+ const newer=items.find(y=>y.replaces===no),talk_=x.source&&jobs.has(x.source)?jobs.get(x.source).thread:x.thread;
+ const against=items.filter(y=>y.type==='itiraz'&&y.on===no).reverse();
+ const change=c=>{const p=data.events.find(e=>e.proposal===c.proposal);return h('div',{class:'step-in'},
+  h('p',{text:c.files.join(', ')}),small(c.who.join(' ve ')+' bu kararı uyguladığını bildirdi: '+c.how),
+  (c.missing.length>0||c.need.length>c.files.length)&&small('Bu pakette olmayan: '+[...c.need.filter(f=>!c.files.includes(f)),...c.missing].join(', ')),
+  small({onaylandı:'Onayladın',reddedildi:'Reddettin','geri alındı':'Geri aldın',bekliyor:'Onayını bekliyor'}[c.state]+(c.state==='bekliyor'?'':' · '+stamp(c.at))),
+  small('Kontrol: '+(c.checks.length?checksOf(c):'bu değişiklikte çalıştırılmadı')),
+  p&&h('div',{},button('Değişikliği aç',leave(()=>openProp(p)),'btn')))};
+ const d=dialog('small','Kararın izi',h('h2',{text:'Kararın izi',tabindex:-1,autofocus:true}),h('ol',{class:'trail'},
+  step('Karar #'+no,h('p',{text:x.text}),small([x.who==='Kullanıcı'?'Sen verdin'+(x.via?', '+x.via+' mesajından aktardı':''):x.who+' verdi'+(x.state==='onaylandı'?', sen onayladın':''),stamp(x.at),!alive(x)&&x.state+(x.how?': '+x.how:'')].filter(Boolean).join(' · ')),
+   older.map(y=>small('Önceki hali, #'+y.no+': '+y.text)),
+   h('div',{class:'rowed'},talk_&&ofThread(talk_).length>0&&button('Konuşmayı aç',leave(()=>openThread(talk_)),'btn'),newer&&button('Yerine gelen: #'+newer.no,leave(()=>trailDialog(newer.no)),'btn'))),
+  step('İtiraz',against.length?against.map(y=>h('div',{class:'step-in'},h('p',{text:y.who+': '+y.text}),small(y.state==='açık'?'Açık, senin kararını bekliyor':y.how||'Kapandı'))):small('İtiraz yok.')),
+  step('Değişiklik ve kontrol',x.trail?[small(TRAIL[x.trail.state]),...x.trail.changes.slice().reverse().map(change)]:small('Bağ yok. Bu kararı uyguladığını bildiren bir değişiklik kaydedilmemiş.'))),
+  h('div',{class:'rowed'},button('Kapat',()=>d.close(),'btn')));d.querySelector('h2').focus();d.scrollTop=0}
+/* Bir değişikliğin uyguladığı kararlar */
+const rulesOf=p=>book().items.filter(x=>x.trail?.changes.some(c=>c.proposal===p.proposal));
 function drawLedger(){
  if(!books[S.project]){if(changed('ledger','bekle'))put('ledgerList',h('div',{class:'none',text:'Kararlar ve bulgular yükleniyor…'}));return}
  const {items,news}=book(),live=items.filter(alive),past=items.filter(x=>!alive(x)&&x.type!=='itiraz'),more=S.open.has('defter-gecmis'),notes=[...jobs.values()].filter(j=>j.project===S.project&&j.mode==='Not').slice(-6).reverse();
@@ -895,7 +950,7 @@ function drawLedger(){
    h('div',{class:'lane'},group('Önemli bulgular',live.filter(x=>x.type==='bulgu'&&x.level==='önemli'),'Kod inceleme ve QA bulguları kapanana kadar burada ve her ajanın isteminde durur.'),group('Küçük bulgular',live.filter(x=>x.type==='bulgu'&&x.level!=='önemli')),
     news.length>0&&h('section',{class:'lane'},h('h2',{text:'Ajanlara bildirilen son olaylar'}),h('ul',{class:'news'},news.map(t=>h('li',{text:t})))),
     notes.length>0&&h('section',{class:'lane'},h('h2',{text:'Panel dışından gelen notlar'}),h('div',{class:'news'},notes.map(j=>button(stamp(j.start.at)+' · '+j.start.who+(j.start.via&&j.start.via!==j.start.who?', '+j.start.via:'')+' · '+clip(j.start.body,110),()=>openThread(j.thread))))))),
-  past.length>0&&h('div',{class:'lane past'},h('div',{},button((more?'Geçmişi gizle':'Geçmiş')+' · '+past.length,()=>toggle('defter-gecmis'))),more&&past.map(x=>h('article',{class:'entry'},h('p',{class:'mut'},'#'+x.no+' '+x.text),h('div',{class:'mut small',text:[x.type==='karar'?'Karar':'Bulgu',x.state,x.by,x.how,x.moved&&stamp(x.moved)].filter(Boolean).join(' · ')}),h('div',{class:'acts'},button('Yeniden aç',()=>mark('aç',x.no)))))));
+  past.length>0&&h('div',{class:'lane past'},h('div',{},button((more?'Geçmişi gizle':'Geçmiş')+' · '+past.length,()=>toggle('defter-gecmis'))),more&&past.map(x=>h('article',{class:'entry'},h('p',{class:'mut'},'#'+x.no+' '+x.text),h('div',{class:'mut small',text:[x.type==='karar'?'Karar':'Bulgu',x.state,x.by,x.how,x.moved&&stamp(x.moved)].filter(Boolean).join(' · ')}),h('div',{class:'acts'},button('Yeniden aç',()=>mark('aç',x.no)),x.type==='karar'&&button('İzi gör',()=>trailDialog(x.no)))))));
  const f=$('editRule');if(f&&kept)f.value=kept[0];if(f&&at==='editRule'){f.focus();if(kept)f.setSelectionRange(kept[1],kept[2])}}
 /* ---- işler panosu ---- */
 const pano=(action,more={},project=S.project)=>act('board',{project,action,...more});
@@ -1090,7 +1145,7 @@ function drawApprovals(root){
  const all=data.events.filter(e=>e.proposal&&e.project===S.project&&!renewed.has(e.proposal)).reverse(),wait=all.filter(p=>propState(p)==='Bekliyor'),rest=all.filter(p=>!wait.includes(p));
  let e=all.find(p=>p.proposal===S.pick)||wait[0];
  const others=projects().filter(p=>p!==S.project&&waitingProps(p).length),past=S.open.has('gecmis')||e&&rest.includes(e);
- const key=JSON.stringify([root.id,S.project,e?.proposal,past,all.map(p=>p.proposal.slice(0,6)+propState(p)),others,e?.pack&&!!packs.get(e.proposal),e&&notesOf(e),!!running(jobs.get(e?.job)?.thread)]);if(!changed('approvals',key))return;
+ const key=JSON.stringify([root.id,S.project,e?.proposal,past,all.map(p=>p.proposal.slice(0,6)+propState(p)),others,e?.pack&&!!packs.get(e.proposal),e&&notesOf(e),e&&rulesOf(e).map(x=>x.no),!!running(jobs.get(e?.job)?.thread)]);if(!changed('approvals',key))return;
  const count=p=>{if(p.pack)return plus(sum(p));let a=0,d=0;for(const l of p.body.split('\n').slice(2)){if(l[0]==='+')a++;else if(l[0]==='-')d++}return '+'+a+' −'+d};
  const row=p=>h('button',{type:'button',class:'file','aria-current':p===e?'true':null,onclick:()=>{S.pick=p.proposal;draw()}},dot(p.who),h('span',{},p.file,h('small',{text:p.who+' · '+stamp(p.at)})),h('span',{text:propState(p)==='Bekliyor'?count(p):propState(p)}));
  const kids=[h('h1',{text:wait.length?wait.length+' onay bekliyor':'Onaylar'}),
@@ -1107,7 +1162,7 @@ function drawApprovals(root){
   const reject=()=>{const f=h('input',{type:'text',maxlength:300,placeholder:'Nedenini yazabilirsin','aria-label':'Ret nedeni',class:'grow'});
    const d=dialog('small','Reddet',h('h2',{text:'Reddedilsin mi?'}),h('p',{class:'mut',text:e.file+'. Bir neden yazarsan üç ajan da görür. Boş bırakabilirsin.'}),h('form',{class:'rowed',onsubmit:x=>{x.preventDefault();d.close();decide('Reddet',f.value.trim())}},f,h('button',{type:'submit',class:'btn main',text:'Reddet'}),button('Vazgeç',()=>d.close(),'btn')));f.focus()};
   kids.push(h('div',{class:'split'},h('div',{},wait.map(row),!wait.length&&h('p',{class:'mut',text:'Bekleyen öneri yok.'}),rest.length>0&&button((past?'Geçmişi gizle':'Geçmiş')+' · '+rest.length,()=>{if(past){S.open.delete('gecmis');if(rest.includes(e))S.pick=''}else S.open.add('gecmis');draw()}),past&&rest.map(row)),
-   h('div',{},e?[e.warn&&h('section',{class:'notice','aria-label':'Kontrolde kalan bulgular'},h('b',{text:'Kontrolde açık bulgu kaldı'}),h('p',{text:e.warn})),!e.warn&&n.bad.length>0&&h('section',{class:'notice','aria-label':'Açık bulgular'},h('b',{text:'Bu değişiklikte açık bulgu var'}),listed(n.bad)),
+   h('div',{},e?[rulesOf(e).length>0&&h('div',{class:'rowed why'},h('span',{class:'mut small',text:'İlgili karar:'}),rulesOf(e).map(x=>button('#'+x.no+' '+clip(x.text,70),()=>trailDialog(x.no)))),e.warn&&h('section',{class:'notice','aria-label':'Kontrolde kalan bulgular'},h('b',{text:'Kontrolde açık bulgu kaldı'}),h('p',{text:e.warn})),!e.warn&&n.bad.length>0&&h('section',{class:'notice','aria-label':'Açık bulgular'},h('b',{text:'Bu değişiklikte açık bulgu var'}),listed(n.bad)),
      n.later.length>0&&h('details',{class:'notice',open:n.later.length<3},h('summary',{},h('b',{text:'Bu değişiklik hazırlandıktan sonra '+(n.later.length>1?n.later.length+' ':'')+'yeni karar geldi'})),listed(n.later)),
      n.small.length>0&&h('details',{class:'notice'},h('summary',{text:n.small.length+' küçük not'}),listed(n.small)),e.pack?packView(e,j,n):h('section',{class:'diff','aria-label':'Değişiklikler'},h('header',{},h('span',{text:e.file}),h('span',{class:'rowed'},/\.html$/i.test(e.file)&&button('Önizle',()=>preview(e)),button('Tam içerik',()=>dialog('','Tam içerik',h('b',{text:e.file}),h('pre',{class:'raw',text:e.proposed,style:'max-height:78vh;margin-top:12px'}))),j&&button('Konuşmayı aç',()=>openThread(j.thread)))),
      h('div',{class:'code',tabindex:0},e.body.split('\n').filter((l,i)=>i>1||!/^(---|\+\+\+)/.test(l)).map(l=>h('div',{class:l[0]==='+'?'add':l[0]==='-'?'del':l.startsWith('@@')?'at':'',text:l||' '})))),
